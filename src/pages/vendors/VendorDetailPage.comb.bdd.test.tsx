@@ -36,6 +36,8 @@ vi.mock('../../utils/formatters', () => ({
 
 import VendorDetailPage from './VendorDetailPage';
 
+const openMore = () => { const b = screen.queryByRole('button', { name: 'More actions' }); if (b && b.getAttribute('aria-expanded') === 'false') fireEvent.click(b); };
+
 const vendor = (o: any = {}) => ({
   id: 'vendor-1', name: 'Acme Corp', email: 'a@x.com', phone: '1', address: 'Dubai',
   vendor_profiles: [{ classification: 'supplier', is_preferred: true, performance_rating: 4, rating_count: 2, payment_terms: 'Net 30' }],
@@ -91,7 +93,8 @@ describe('VendorDetailPage (Comb)', () => {
   it('Given Delete Vendor / When confirmed / Then the vendor is deleted and the list route opens', async () => {
     render(<VendorDetailPage />);
     await screen.findByText('Acme Corp');
-    fireEvent.click(screen.getByText('Delete Vendor'));
+    openMore();
+    fireEvent.click(screen.getByText('Delete vendor'));
     const dialog = screen.getByRole('dialog');
     fireEvent.click(dialog.querySelectorAll('button')[1]);
     await waitFor(() => expect(mockDeleteVendor).toHaveBeenCalledWith('vendor-1'));
@@ -101,7 +104,8 @@ describe('VendorDetailPage (Comb)', () => {
   it('Given Edit Vendor / When chosen / Then the edit dialog opens with Cancel and Save Changes', async () => {
     render(<VendorDetailPage />);
     await screen.findByText('Acme Corp');
-    fireEvent.click(screen.getByText('Edit Vendor'));
+    openMore();
+    fireEvent.click(screen.getByText('Edit vendor'));
     expect(screen.getByRole('dialog', { name: 'Edit Vendor' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save Changes' })).toHaveAttribute('form', 'edit-vendor-form');
   });
@@ -110,8 +114,8 @@ describe('VendorDetailPage (Comb)', () => {
     mockCan.mockImplementation(() => false);
     render(<VendorDetailPage />);
     await screen.findByText('Acme Corp');
-    expect(screen.queryByText('Edit Vendor')).not.toBeInTheDocument();
-    expect(screen.queryByText('Delete Vendor')).not.toBeInTheDocument();
+    expect(screen.queryByText('Edit vendor')).not.toBeInTheDocument();
+    expect(screen.queryByText('Delete vendor')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Create Invoice/ })).not.toBeInTheDocument();
   });
 });

@@ -301,9 +301,9 @@ const VendorDetailPage = () => {
                     {id && <VendorActivitySection vendorId={id} />}
                     </div>
                 )}
-                overflowActions={canManage ? [
-                    { label: 'Edit Vendor', onSelect: handleEditClick },
-                    { label: 'Delete Vendor', onSelect: () => setShowDeleteConfirm(true), danger: true },
+                moreActions={canManage ? [
+                    { id: 'edit-vendor', label: 'Edit vendor', onSelect: handleEditClick },
+                    { id: 'delete-vendor', label: 'Delete vendor', onSelect: () => setShowDeleteConfirm(true), kind: 'danger' },
                 ] : undefined}
             >
                 <div className="flex flex-col gap-nb-4">

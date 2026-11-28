@@ -174,12 +174,14 @@ const DemandCoveragePage = () => {
                 label: 'Consolidate demand',
                 onSelect: () => navigate('/procurement/coverage/consolidate'),
             }}
-            secondaryActions={[
+            moreActions={[
                 {
                     id: 'create-rfq',
                     label: 'Create RFQ',
                     onSelect: () => navigate('/procurement/coverage/create-rfq'),
                 },
+            ]}
+            secondaryActions={[
                 {
                     id: 'recalculate',
                     label: recalculating ? 'Recalculating...' : 'Recalculate',

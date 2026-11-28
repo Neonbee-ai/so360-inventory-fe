@@ -296,16 +296,12 @@ const OpeningBalancePage = () => {
             description="Create backdated procurement documents for existing stock — without double-counting quantities."
             trail={poListTrail}
             onCancel={() => navigate('/procurement/po')}
-            primaryAction={
-                <Button
-                    type="submit"
-                    form="opening-balance-form"
-                    loading={submitting}
-                    disabled={submitting || completeLines === 0}
-                >
-                    Create Opening Balance
-                </Button>
-            }
+            primaryAction={{
+                id: 'create-opening-balance',
+                label: 'Create opening balance',
+                onSelect: () => (document.getElementById('opening-balance-form') as HTMLFormElement | null)?.requestSubmit(),
+                disabled: submitting || completeLines === 0,
+            }}
         >
             <Alert variant="warning" title="How this works">
                 This creates a Purchase Order (status: Received) and a Goods Receipt Note linked to your existing stock.

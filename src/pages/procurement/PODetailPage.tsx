@@ -283,10 +283,11 @@ const PODetailPage = () => {
     } else if (po.status === 'received') {
         primaryAction = closeAction;
     }
-    const overflowActions = (po.status === 'draft' || po.status === 'sent' || (approvalOn && ['pending_approval', 'approved'].includes(po.status)))
+    const moreActions: PageAction[] | undefined = (po.status === 'draft' || po.status === 'sent' || (approvalOn && ['pending_approval', 'approved'].includes(po.status)))
         ? [{
+            id: 'cancel-po',
             label: closeLabel('cancelled') ?? 'Cancel PO',
-            danger: true,
+            kind: 'danger',
             onSelect: () => handleStatusChange('cancelled'),
             disabled: busy || (po.status === 'sent' && totalReceived > 0),
         }]
@@ -478,7 +479,7 @@ const PODetailPage = () => {
                 status={<StatusBadge status={statusText} map={{ [statusText]: STATUS_TONES[po.status] || 'neutral' }} />}
                 primaryAction={primaryAction}
                 secondaryActions={secondaryActions}
-                overflowActions={overflowActions}
+                moreActions={moreActions}
                 sidePanel={sidePanel}
                 {...(tabsOn ? { tabs: poTabs, activeTab: tab, onTabChange: (t: string) => setTab(t), maxVisible: poTabs.length } : {})}
             >

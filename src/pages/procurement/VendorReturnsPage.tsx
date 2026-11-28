@@ -6,7 +6,7 @@ import { validateText } from '../../utils/validateText';
 import { useShellBridge } from '@so360/shell-context';
 import { SUPPLIER_CLAIMS_FLAG } from '../../services/receivingService';
 import SupplierClaimModal, { claimGaps, claimNeedsPhysical } from './SupplierClaimModal';
-import { Alert, Button, Checkbox, DataTable, EmptyState, Grid, GridItem, KpiCard, ListPageTemplate, Modal, Select, StatusBadge, TextField, Textarea, toast, getErrorMessage, type DataTableColumn, FieldGrid } from '@so360/design-system';
+import { Alert, Button, Checkbox, DataTable, EmptyState, ListPageTemplate, Modal, Select, StatusBadge, TextField, Textarea, toast, getErrorMessage, type DataTableColumn, FieldGrid } from '@so360/design-system';
 
 const ATTRIBUTIONS = [
     { value: 'vendor', label: 'Vendor (supplier fault)' },
@@ -292,20 +292,12 @@ const VendorReturnsPage = () => {
                 }}
                 loading={loading}
                 loadingColumns={columns.length}
-                kpis={(
-                    <Grid columns="auto" data-testid="vendor-returns-kpis">
-                        {[
-                            { label: 'Open Returns', value: returns.filter(r => ['draft', 'approved', 'dispatched'].includes(r.status)).length },
-                            { label: 'Awaiting Credit', value: returns.filter(r => r.status === 'dispatched' && r.resolution === 'credit_note').length },
-                            { label: 'Settled', value: returns.filter(r => r.status === 'settled').length },
-                            { label: 'Value Returned', value: formatters.formatCurrency(returns.reduce((s, r) => s + (Number(r.total_amount) || 0), 0)) },
-                        ].map(s => (
-                            <GridItem key={s.label} span={3}>
-                                <KpiCard label={s.label} value={s.value} />
-                            </GridItem>
-                        ))}
-                    </Grid>
-                )}
+                kpis={[
+                    { id: 'open-returns', label: 'Open Returns', value: returns.filter(r => ['draft', 'approved', 'dispatched'].includes(r.status)).length },
+                    { id: 'awaiting-credit', label: 'Awaiting Credit', value: returns.filter(r => r.status === 'dispatched' && r.resolution === 'credit_note').length },
+                    { id: 'settled', label: 'Settled', value: returns.filter(r => r.status === 'settled').length },
+                    { id: 'value-returned', label: 'Value Returned', value: formatters.formatCurrency(returns.reduce((s, r) => s + (Number(r.total_amount) || 0), 0)) },
+                ]}
                 isEmpty={!loading && !fetchError && returns.length === 0}
                 empty={<EmptyState title="No vendor returns raised." />}
             >

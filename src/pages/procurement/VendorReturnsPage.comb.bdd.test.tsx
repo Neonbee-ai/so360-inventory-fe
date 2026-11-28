@@ -104,7 +104,7 @@ describe('VendorReturnsPage (Comb)', () => {
         ]);
         render(<VendorReturnsPage />);
         await waitFor(() => expect(screen.getByText('VRN-1')).toBeInTheDocument());
-        const kpis = within(screen.getByTestId('vendor-returns-kpis'));
+        const kpis = within(document.querySelector('[data-slot="kpis"]') as HTMLElement);
         for (const label of ['Open Returns', 'Awaiting Credit', 'Settled', 'Value Returned']) {
             expect(kpis.getByText(label)).toBeInTheDocument();
         }

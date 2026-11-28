@@ -210,8 +210,8 @@ describe('VendorDetailPage', () => {
       mockCanVendorDetail.mockImplementation((action: string) => action !== 'suppliers.create');
       render(<VendorDetailPage />);
       await waitFor(() => expect(screen.getByText('Acme Corp')).toBeInTheDocument());
-      expect(screen.queryByText('Edit Vendor')).not.toBeInTheDocument();
-      expect(screen.queryByText('Delete Vendor')).not.toBeInTheDocument();
+      expect(screen.queryByText('Edit vendor')).not.toBeInTheDocument();
+      expect(screen.queryByText('Delete vendor')).not.toBeInTheDocument();
     });
 
     it('When can("suppliers.create") is granted / Then Edit/Delete Vendor are shown', async () => {

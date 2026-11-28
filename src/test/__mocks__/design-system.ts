@@ -158,6 +158,61 @@ export const Trail = ({ trail, onBack, backLabel }: any) => {
 };
 // Comb page templates — slots render in template order with data-slot markers so specs can assert layout contract.
 const slot = (name: string, node: any) => (node ? React.createElement('div', { 'data-slot': name }, node) : null);
+// ---- Title area v2 (PageAction objects, filters/search/tabs/export/meta specs) ----
+const isPA = (v: any) => !!v && typeof v === 'object' && !Array.isArray(v) && !React.isValidElement(v) && typeof v.id === 'string' && typeof v.label === 'string';
+const ICON_KINDS = ['export', 'import', 'print', 'share', 'refresh', 'settings'];
+const paButton = (a: any, text: boolean) => {
+  const btn = React.createElement('button', {
+    key: a.id, type: 'button', 'data-comb-action': a.id, 'data-testid': a.id, 'aria-label': text ? undefined : a.label, title: a.disabledReason,
+    disabled: !!a.disabled || undefined, 'aria-disabled': a.disabled ? 'true' : undefined,
+    onClick: a.disabled ? undefined : a.onSelect,
+  }, text ? [a.icon ?? null, a.label] : (a.icon ?? null));
+  const q = a.gate?.quota;
+  const exceeded = !!q && !q.isUnlimited && q.limit > 0 && q.used >= q.limit && q.disableOnExceeded;
+  return exceeded ? React.cloneElement(btn, { disabled: true, 'aria-disabled': 'true', onClick: undefined }) : btn;
+};
+const renderAct = (a: any, i?: number) => (isPA(a) ? paButton(a, true) : React.isValidElement(a) ? React.cloneElement(a, { key: i }) : a);
+const MoreMenu = ({ items }: any) => {
+  const [open, setOpen] = React.useState(false);
+  if (!items.length) return null;
+  const ordered = [...items.filter((a: any) => a.kind !== 'danger'), ...items.filter((a: any) => a.kind === 'danger')];
+  return React.createElement(React.Fragment, null,
+    React.createElement('button', { type: 'button', 'aria-label': 'More actions', 'aria-haspopup': 'menu', 'aria-expanded': open, onClick: () => setOpen((o) => !o) }, '⋯'),
+    open ? React.createElement('div', { role: 'menu' }, ordered.map((a: any) => React.createElement('button', { key: a.id, role: 'menuitem', disabled: !!a.disabled || undefined, 'data-danger': String(a.kind === 'danger'), onClick: () => { setOpen(false); a.onSelect?.(); } }, a.label))) : null);
+};
+/** R1 right cluster: secondaries (first 2 visible, the rest into the menu), icon actions (export/refresh/...), then the menu, primary last. */
+const titleActions = (p: any) => {
+  const sec = (p.secondaryActions ?? p.headerSecondaryActions ?? []) as any[];
+  const secArr = Array.isArray(sec) ? sec : [sec];
+  const visible = secArr.slice(0, 2);
+  const spill = secArr.slice(2).filter(isPA);
+  const more = [...spill, ...((p.moreActions ?? []) as any[])];
+  const icons = [
+    ...(p.export ? [{ id: 'export', label: 'Export', kind: 'export', onSelect: p.export.onExport, disabled: p.export.disabled }] : []),
+    ...more.filter((a) => ICON_KINDS.includes(a.kind)),
+  ];
+  const menu = more.filter((a) => !ICON_KINDS.includes(a.kind));
+  return React.createElement(React.Fragment, null,
+    p.legacyActions ?? p.actions ?? null,
+    visible.map((a, i) => renderAct(a, i)),
+    icons.map((a) => paButton(a, false)),
+    React.createElement(MoreMenu, { items: menu }),
+    p.primaryAction ? (isPA(p.primaryAction) ? paButton(p.primaryAction, true) : p.primaryAction) : null);
+};
+const isCfg = (f: any) => !!f && typeof f === 'object' && !React.isValidElement(f) && Array.isArray(f.fields);
+const r2Filters = (f: any) => (isCfg(f) ? React.createElement(ListFilters, f) : f);
+const isCfgBanner = (b: any) => !!b && typeof b === 'object' && !React.isValidElement(b);
+const r2Search = (s: any) => (s && typeof s === 'object' && !React.isValidElement(s) ? React.createElement(SearchInput, s) : s);
+const r2Tabs = (t: any) => (t && !Array.isArray(t) && !React.isValidElement(t) && Array.isArray(t.items) ? React.createElement(Tabs, t) : t);
+
+const bannerNode = (b: any) => (!b ? null : (!!b && typeof b === 'object' && !React.isValidElement(b))
+  ? React.createElement('div', { role: 'alert', 'data-variant': b.variant, 'data-slot': 'banner' }, b.title ? React.createElement('p', null, b.title) : null, b.message,
+      b.action ? React.createElement('button', { type: 'button', onClick: b.action.onClick }, b.action.label) : null)
+  : b);
+const isKpiSpecs = (k: any) => Array.isArray(k) && k.length > 0 && k.every((x: any) => x && typeof x === 'object' && !React.isValidElement(x) && 'label' in x && 'value' in x);
+const kpisNode = (k: any) => (isKpiSpecs(k)
+  ? k.map((x: any) => React.createElement('div', { key: x.id, 'data-testid': x.id }, React.createElement('span', null, x.label), React.createElement('span', null, x.value), x.hint ? React.createElement('span', null, x.hint) : null))
+  : k);
 export const ListPageTemplate = (p: any) =>
   React.createElement('div', { 'data-template': 'list', 'aria-busy': p.loading || undefined },
     mirrorStatus(p.loading),
@@ -165,9 +220,10 @@ export const ListPageTemplate = (p: any) =>
     React.createElement('header', { 'data-slot': 'header' },
       React.createElement(Trail, p), React.createElement('h1', null, p.title), p.description ? React.createElement('p', { 'data-slot': 'description' }, p.description) : null, p.count != null ? React.createElement('span', { 'data-slot': 'count' }, p.count) : null,
       mirrorQuota(p.quota),
-      slot('primary', p.primaryAction), slot('secondary', p.headerSecondaryActions), slot('overflow', Array.isArray(p.overflowActions) ? p.overflowActions.map((a: any) => React.createElement('button', { key: a.label, onClick: a.onSelect }, a.label)) : p.overflowActions)),
-    slot('kpis', p.kpis),
-    React.createElement('div', { 'data-slot': 'toolbar' }, p.views ? React.createElement('div', { 'data-slot': 'views' }, p.views) : null, p.search, p.filterConfig ? React.createElement(ListFilters, p.filterConfig) : null, p.filters, p.toolbar, p.toolbarEnd),
+      slot('actions', titleActions(p)), slot('overflow', Array.isArray(p.overflowActions) ? p.overflowActions.map((a: any) => React.createElement('button', { key: a.label, onClick: a.onSelect }, a.label)) : p.overflowActions)),
+    bannerNode(p.banner),
+    slot('kpis', kpisNode(p.kpis)),
+    React.createElement('div', { 'data-slot': 'toolbar' }, p.views ? React.createElement('div', { 'data-slot': 'views' }, p.views) : null, r2Tabs(p.tabs), r2Search(p.search), p.filterConfig ? React.createElement(ListFilters, p.filterConfig) : null, r2Filters(p.filters), p.toolbar, p.toolbarEnd),
     p.loading ? Skeleton.Table({ announce: false, 'data-slot': 'loading', count: p.loadingRows, itemTestId: 'list-skeleton-row' }) : [
       (p.isEmpty ?? p.empty !== undefined) ? React.createElement('div', { key: 'empty', 'data-slot': 'empty' }, p.empty) : null,
       p.isFilteredEmpty ? React.createElement('div', { key: 'fe', 'data-slot': 'filtered-empty' }, React.createElement('button', { onClick: p.onClearFilters }, 'Clear filters')) : null,
@@ -180,10 +236,10 @@ export const DetailPageTemplate = (p: any) =>
     React.createElement('header', { 'data-slot': 'header' },
       React.createElement(Trail, p),
       React.createElement('h1', null, p.title), slot('status', p.status), slot('meta', p.meta), mirrorQuota(p.quota),
-      slot('secondary', p.secondaryActions && React.createElement(React.Fragment, null, ...p.secondaryActions)),
-      slot('primary', p.primaryAction),
+      slot('actions', titleActions(p)),
       slot('overflow', p.overflowActions && p.overflowActions.map((a: any) =>
         React.createElement('button', { key: a.label, onClick: a.onSelect, disabled: a.disabled, 'data-danger': String(!!a.danger) }, a.label)))),
+    bannerNode(p.banner),
     p.tabs ? React.createElement('div', { 'data-slot': 'tabs', role: 'tablist' }, p.tabs.map((t: any) =>
       React.createElement('button', { key: t.id, role: 'tab', 'aria-selected': t.id === p.activeTab, onClick: () => p.onTabChange?.(t.id) }, t.label))) : null,
     p.loading && !(p.tabs && p.tabs.length) && p.loadingTabs > 0 ? Skeleton.Tabs({ announce: false, 'data-slot': 'tabs-loading' }) : null,
@@ -195,11 +251,12 @@ export const FormPageTemplate = (p: any) =>
     mirrorStatus(p.loading),
     mirrorNotice(p.notice),
     React.createElement('header', { 'data-slot': 'header' }, React.createElement(Trail, p), React.createElement('h1', null, p.title), p.description ? React.createElement('p', null, p.description) : null),
+    bannerNode(p.banner),
     p.loading ? Skeleton.Form({ announce: false, 'data-slot': 'loading' }) : [
       (p.sections ?? []).map((sec: any) => React.createElement('section', { key: sec.id, 'data-slot': 'section' }, React.createElement('h2', null, sec.title), sec.content)),
       p.children],
     React.createElement('footer', { 'data-slot': 'footer' }, p.destructiveAction,
-      p.onCancel ? React.createElement('button', { type: 'button', onClick: p.onCancel }, p.cancelLabel ?? 'Cancel') : null, p.secondaryAction, p.primaryAction));
+      p.onCancel ? React.createElement('button', { type: 'button', onClick: p.onCancel }, p.cancelLabel ?? 'Cancel') : null, p.secondaryAction, isPA(p.primaryAction) ? paButton(p.primaryAction, true) : p.primaryAction));
 export const EmptyState = ({ title, description, action }: any) =>
   React.createElement('div', { 'data-testid': 'empty-state' }, React.createElement('p', null, title), description ? React.createElement('p', null, description) : null,
     action ? (React.isValidElement(action) ? action : React.createElement('button', { type: 'button', 'data-testid': (action as any)['data-testid'] ?? 'empty-state-action', onClick: (action as any).onClick }, (action as any).label)) : null);
@@ -258,13 +315,14 @@ export const DashboardPageTemplate = (p: any) =>
   React.createElement('div', { 'data-template': 'dashboard', 'aria-busy': p.loading || undefined }, mirrorStatus(p.loading), mirrorNotice(p.notice),
     React.createElement('header', { 'data-slot': 'header' },
       React.createElement(Trail, p), React.createElement('h1', null, p.title), p.description ? React.createElement('p', null, p.description) : null,
-      slot('meta', p.meta), slot('secondary-actions', p.secondaryActions), slot('primary-action', p.primaryAction)),
-    slot('filters', p.filters), slot('toolbar-end', p.toolbarEnd),
-    p.loading ? Skeleton.Dashboard({ announce: false, 'data-slot': 'loading' }) : [slot('kpis', p.kpis), slot('primary', p.primary), slot('secondary', p.secondary), slot('bottom', p.bottom), p.children]);
+      slot('meta', p.meta), slot('actions', titleActions(p))),
+    slot('filters', r2Filters(p.filters)), slot('tabs', r2Tabs(p.tabs)), slot('toolbar-end', p.toolbarEnd), bannerNode(p.banner),
+    p.loading ? Skeleton.Dashboard({ announce: false, 'data-slot': 'loading' }) : [slot('kpis', kpisNode(p.kpis)), slot('primary', p.primary), slot('secondary', p.secondary), slot('bottom', p.bottom), p.children]);
 export const SettingsPageTemplate = (p: any) =>
   React.createElement('div', { 'data-template': 'settings', 'aria-busy': p.loading || undefined }, mirrorStatus(p.loading), mirrorNotice(p.notice),
     React.createElement('header', { 'data-slot': 'header' }, React.createElement(Trail, p), React.createElement('h1', null, p.title),
-      p.description ? React.createElement('p', null, p.description) : null, slot('primary-action', p.primaryAction)),
+      p.description ? React.createElement('p', null, p.description) : null, slot('primary-action', titleActions(p))),
+    bannerNode(p.banner), r2Tabs(p.tabs),
     React.createElement('nav', { 'data-slot': 'sections', role: 'tablist' }, (p.sections ?? []).map((s: any) =>
       React.createElement('button', { key: s.id, role: 'tab', 'aria-selected': s.id === p.activeSection, onClick: () => p.onSectionChange?.(s.id) }, s.label))),
     p.loading && !p.keepChildrenWhileLoading ? Skeleton.Settings({ announce: false, 'data-slot': 'loading' }) : React.createElement('main', { 'data-slot': 'main' }, p.children));

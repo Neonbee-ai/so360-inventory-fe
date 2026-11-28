@@ -39,6 +39,8 @@ vi.mock('../hooks/useAuth', () => ({
 
 import WarehouseDetailPage from './WarehouseDetailPage';
 
+const openMore = () => { const b = screen.queryByRole('button', { name: 'More actions' }); if (b && b.getAttribute('aria-expanded') === 'false') fireEvent.click(b); };
+
 const makeWarehouse = (overrides: any = {}) => ({
   id: 'wh-1',
   name: 'Main Warehouse',
@@ -169,7 +171,8 @@ describe('WarehouseDetailPage', () => {
     it('When Delete Warehouse icon button clicked / Then shows confirm dialog', async () => {
       render(<WarehouseDetailPage />);
       await waitFor(() => expect(screen.getByText('Main Warehouse')).toBeInTheDocument());
-      fireEvent.click(screen.getByText('Delete Warehouse'));
+      openMore();
+      fireEvent.click(screen.getByText('Delete warehouse'));
       await waitFor(() => {
         expect(screen.getByText(/Are you sure/i)).toBeInTheDocument();
       });
@@ -203,7 +206,7 @@ describe('WarehouseDetailPage', () => {
       render(<WarehouseDetailPage />);
       await waitFor(() => expect(screen.getByText('Main Warehouse')).toBeInTheDocument());
       expect(screen.queryByTitle('Edit Warehouse')).not.toBeInTheDocument();
-      expect(screen.queryByText('Delete Warehouse')).not.toBeInTheDocument();
+      expect(screen.queryByText('Delete warehouse')).not.toBeInTheDocument();
     });
 
     it('When effectiveFlagsLoaded becomes true with enabled flag / Then Edit and Delete buttons appear', async () => {
@@ -214,7 +217,8 @@ describe('WarehouseDetailPage', () => {
       render(<WarehouseDetailPage />);
       await waitFor(() => {
         expect(screen.getByTitle('Edit Warehouse')).toBeInTheDocument();
-        expect(screen.getByText('Delete Warehouse')).toBeInTheDocument();
+        openMore();
+        expect(screen.getByText('Delete warehouse')).toBeInTheDocument();
       });
     });
   });
@@ -226,7 +230,7 @@ describe('WarehouseDetailPage', () => {
       render(<WarehouseDetailPage />);
       await waitFor(() => expect(screen.getByText('Main Warehouse')).toBeInTheDocument());
       expect(screen.queryByTitle('Edit Warehouse')).not.toBeInTheDocument();
-      expect(screen.queryByText('Delete Warehouse')).not.toBeInTheDocument();
+      expect(screen.queryByText('Delete warehouse')).not.toBeInTheDocument();
       expect(screen.queryByText('Add Location')).not.toBeInTheDocument();
       expect(screen.queryByTitle('Edit Location')).not.toBeInTheDocument();
       expect(screen.queryByTitle('Delete Location')).not.toBeInTheDocument();
@@ -237,7 +241,8 @@ describe('WarehouseDetailPage', () => {
       render(<WarehouseDetailPage />);
       await waitFor(() => expect(screen.getByText('Main Warehouse')).toBeInTheDocument());
       expect(screen.getByTitle('Edit Warehouse')).toBeInTheDocument();
-      expect(screen.getByText('Delete Warehouse')).toBeInTheDocument();
+      openMore();
+      expect(screen.getByText('Delete warehouse')).toBeInTheDocument();
       expect(screen.getByText('Add Location')).toBeInTheDocument();
     });
   });

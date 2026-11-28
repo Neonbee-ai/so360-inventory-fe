@@ -229,9 +229,11 @@ const GRNEntryPage = () => {
             description="Record incoming shipments and update stock levels against Purchase Orders."
             trail={GRN_ENTRY_TRAIL}
             onCancel={selectedPo ? cancelReceipt : undefined}
-            primaryAction={selectedPo ? (
-                <Button type="submit" form="grn-entry-form">Post Goods Receipt</Button>
-            ) : undefined}
+            primaryAction={selectedPo ? {
+                id: 'post-goods-receipt',
+                label: 'Post goods receipt',
+                onSelect: () => (document.getElementById('grn-entry-form') as HTMLFormElement | null)?.requestSubmit(),
+            } : undefined}
         >
             <FormSection title="1. Select Purchase Order">
                 <DataTable

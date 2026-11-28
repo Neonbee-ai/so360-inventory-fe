@@ -7,8 +7,8 @@ import QuarantineDispositionModal, { openQuarantine } from './QuarantineDisposit
 import QcDispositionModal, { QC_ATTRIBUTION_OPTIONS, QC_DISPOSITION_OPTIONS, QC_SEVERITY_OPTIONS } from './QcDispositionModal';
 import {
     toast, getErrorMessage, Alert, Badge, Button, DataTable, DescriptionList, EmptyState, FieldGrid, FieldGridItem,
-    Grid, GridItem, KpiCard, ListPageTemplate, Modal, Select, Textarea, TextField,
-    type BadgeTone, type DataTableColumn, type FilterValues,
+    ListPageTemplate, Modal, Select, Textarea, TextField,
+    type BadgeTone, type DataTableColumn, type FilterValues
 } from '@so360/design-system';
 
 export const QC_STATUS_TONES: Record<string, BadgeTone> = {
@@ -226,14 +226,12 @@ const QualityInspectionPage = () => {
                     label: 'New inspection',
                     onSelect: () => setShowOpenForm(true),
                 }}
-                kpis={
-                    <Grid gap="md">
-                        <GridItem span={{ md: 4, lg: 3 }}><KpiCard label="Awaiting Inspection" value={inspections.filter(i => i.status === 'pending').length} /></GridItem>
-                        <GridItem span={{ md: 4, lg: 3 }}><KpiCard label="Completed" value={inspections.filter(i => i.status === 'completed').length} /></GridItem>
-                        <GridItem span={{ md: 4, lg: 3 }}><KpiCard label="Failed" value={inspections.filter(i => i.result === 'failed').length} /></GridItem>
-                        <GridItem span={{ md: 4, lg: 3 }}><KpiCard label="Partial" value={inspections.filter(i => i.result === 'partial').length} /></GridItem>
-                    </Grid>
-                }
+                kpis={[
+                    { id: 'awaiting', label: 'Awaiting Inspection', value: inspections.filter(i => i.status === 'pending').length },
+                    { id: 'completed', label: 'Completed', value: inspections.filter(i => i.status === 'completed').length },
+                    { id: 'failed', label: 'Failed', value: inspections.filter(i => i.result === 'failed').length },
+                    { id: 'partial', label: 'Partial', value: inspections.filter(i => i.result === 'partial').length },
+                ]}
                 filters={{
                     fields: [{ key: 'status', label: 'Status', type: 'select', options: QC_STATUS_FILTER_OPTIONS }],
                     values: filterValues,

@@ -299,7 +299,7 @@ const RFQDetailPage = () => {
             status={<StatusBadge status={rfq.status} map={{ [rfq.status]: RFQ_STATUS_TONES[rfq.status] || 'neutral' }} />}
             secondaryActions={secondaryActions}
             primaryAction={primaryAction}
-            overflowActions={canAct ? [{ label: 'Cancel RFQ', danger: true, onSelect: handleCancel, disabled: busy === 'cancel' }] : undefined}
+            moreActions={canAct ? [{ id: 'cancel-rfq', label: 'Cancel RFQ', kind: 'danger', onSelect: handleCancel, disabled: busy === 'cancel' }] : undefined}
         >
             {confirmDialog}
             <Grid>

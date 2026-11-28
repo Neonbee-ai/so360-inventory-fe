@@ -282,8 +282,8 @@ const WarehouseDetailPage = () => {
                 onSelect: handleEditClick,
                 gate: { feature: { state: warehouseState, loading: (shell?.effectiveFlagsLoaded === false), onUpgradeClick: () => navigate('/org/billing') } },
             } : undefined}
-            overflowActions={can('warehouses.create') && warehouseState === 'enabled' && shell?.effectiveFlagsLoaded !== false
-                ? [{ label: 'Delete Warehouse', danger: true, onSelect: () => setShowDeleteConfirm(true) }]
+            moreActions={can('warehouses.create') && warehouseState === 'enabled' && shell?.effectiveFlagsLoaded !== false
+                ? [{ id: 'delete-warehouse', label: 'Delete warehouse', kind: 'danger', onSelect: () => setShowDeleteConfirm(true) }]
                 : undefined}
             sidePanel={
                 <div className="flex flex-col gap-nb-4">

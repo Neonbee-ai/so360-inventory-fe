@@ -49,22 +49,22 @@ describe('GRNEntryPage (Comb)', () => {
     render(<GRNEntryPage />);
     await waitFor(() => screen.getByText('#PO-2024-001'));
     fireEvent.click(screen.getByText('#PO-2024-001'));
-    await waitFor(() => expect(screen.getByText('Post Goods Receipt')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Post goods receipt')).toBeInTheDocument());
     expect(screen.getByLabelText('Receiving Warehouse')).toBeInTheDocument();
   });
 
   it('Given no PO selected / When rendered / Then the Post action is gated out', async () => {
     render(<GRNEntryPage />);
     await waitFor(() => screen.getByText('#PO-2024-001'));
-    expect(screen.queryByText('Post Goods Receipt')).not.toBeInTheDocument();
+    expect(screen.queryByText('Post goods receipt')).not.toBeInTheDocument();
   });
 
   it('Given a selected PO / When Cancel is clicked / Then the selection is cleared', async () => {
     render(<GRNEntryPage />);
     await waitFor(() => screen.getByText('#PO-2024-001'));
     fireEvent.click(screen.getByText('#PO-2024-001'));
-    await waitFor(() => screen.getByText('Post Goods Receipt'));
+    await waitFor(() => screen.getByText('Post goods receipt'));
     fireEvent.click(screen.getByText('Cancel'));
-    expect(screen.queryByText('Post Goods Receipt')).not.toBeInTheDocument();
+    expect(screen.queryByText('Post goods receipt')).not.toBeInTheDocument();
   });
 });

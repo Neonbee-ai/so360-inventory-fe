@@ -262,7 +262,7 @@ const VendorListPage = () => {
     return (
         <>
             <ListPageTemplate trail={[]}
-                banner={bankWarning ? <Alert variant="warning" onDismiss={() => setBankWarning(null)}>{bankWarning}</Alert> : undefined}
+                banner={bankWarning ? { variant: 'warning', message: bankWarning, onDismiss: () => setBankWarning(null) } : undefined}
                 title="Vendors & Subcontractors"
                 description="Manage supply chain partners and commercial contracts."
                 count={loading ? undefined : matchCount}

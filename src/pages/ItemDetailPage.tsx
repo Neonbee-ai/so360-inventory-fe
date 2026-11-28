@@ -506,8 +506,8 @@ const ItemDetailPage = () => {
                     icon: <Edit2 />,
                     onSelect: handleEditClick,
                 } : undefined}
-                overflowActions={!isEditing && can('items.delete')
-                    ? [{ label: 'Delete', danger: true, onSelect: () => setShowDeleteConfirm(true) }]
+                moreActions={!isEditing && can('items.delete')
+                    ? [{ id: 'delete-item', label: 'Delete', kind: 'danger', onSelect: () => setShowDeleteConfirm(true) }]
                     : undefined}
                 tabs={isEditing ? undefined : VIEW_TABS}
                 activeTab={viewTab}
