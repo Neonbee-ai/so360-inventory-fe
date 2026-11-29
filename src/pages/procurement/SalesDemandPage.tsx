@@ -119,7 +119,7 @@ const SalesDemandPage = () => {
                     ? `${summary.order_count ?? orders.length} order(s) · ${summary.short_line_count ?? 0} short line(s) · ${formatters.formatCurrency(summary.shortfall_value || 0)} shortfall`
                     : undefined}
                 filters={{
-                    fields: [{ key: 'onlyShort', label: 'Only orders needing purchase', type: 'switch' }],
+                    fields: [{ key: 'onlyShort', label: 'Only orders needing purchase', type: 'switch', default: true }],
                     values: { onlyShort },
                     onChange: (v) => setOnlyShort(!!v.onlyShort),
                     onClear: () => setOnlyShort(false),

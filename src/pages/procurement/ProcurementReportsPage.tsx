@@ -130,7 +130,7 @@ const ProcurementReportsPage = () => {
             filters={{
                 fields: [
                     { key: 'period', label: 'Period', type: 'daterange' },
-                    { key: 'report', label: 'Report', type: 'select', options: REPORTS.map(r => ({ value: r.key, label: r.label })) },
+                    { key: 'report', label: 'Report', type: 'select', default: 'purchase_register', options: REPORTS.map(r => ({ value: r.key, label: r.label })) },
                 ],
                 values: filterValues,
                 onChange: handleFilterChange,

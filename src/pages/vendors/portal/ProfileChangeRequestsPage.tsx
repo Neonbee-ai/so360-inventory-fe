@@ -50,7 +50,7 @@ export default function ProfileChangeRequestsPage() {
       isEmpty={!loading && !error && rows.length === 0}
       empty={<EmptyState title="Nothing waiting" description="Changes proposed from the supplier portal appear here." />}
       filters={{
-        fields: [{ key: 'status', label: 'Status', type: 'select', options: STATUS_FILTERS }],
+        fields: [{ key: 'status', label: 'Status', type: 'select', default: 'submitted', options: STATUS_FILTERS }],
         values: filters,
         onChange: (v: Record<string, any>) => setFilters({ status: v.status || 'submitted' }),
         onClear: () => setFilters({ status: 'submitted' }),
