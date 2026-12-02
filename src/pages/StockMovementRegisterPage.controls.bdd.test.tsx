@@ -96,7 +96,7 @@ const renderPage = () =>
 const openForm = async () => {
     renderPage();
     await waitFor(() => expect(inv.getLocations).toHaveBeenCalled());
-    fireEvent.click(screen.getByText('New Transaction'));
+    fireEvent.click(screen.getByText('New transaction'));
     await screen.findByText('Transaction Information');
 };
 
@@ -654,13 +654,10 @@ describe('Given the movement register list', () => {
         );
     });
 
-    it('Given the filter panel / When a transaction type is chosen / Then it is passed to the API', async () => {
+    it('Given the type tabs / When Transfers is chosen / Then it is passed to the API', async () => {
         renderPage();
         await waitFor(() => expect(inv.getMovements).toHaveBeenCalled());
-        fireEvent.click(screen.getByText('Filters'));
-        fireEvent.change(screen.getByLabelText('Movement Type'), {
-            target: { value: 'transfer' },
-        });
+        fireEvent.click(await screen.findByRole('tab', { name: 'Transfers' }));
 
         await waitFor(() =>
             expect(inv.getMovements).toHaveBeenCalledWith(

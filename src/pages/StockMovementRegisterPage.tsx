@@ -75,6 +75,14 @@ const REASON_LABELS: Record<string, string> = {
 const reasonLabel = (code?: string | null) =>
     code ? REASON_LABELS[code] || code.replace(/_/g, ' ') : null;
 
+const MOVEMENT_TYPE_TABS = [
+    { id: 'all', label: 'All' },
+    { id: 'inbound', label: 'Inbound' },
+    { id: 'outbound', label: 'Outbound' },
+    { id: 'adjustment', label: 'Adjustments' },
+    { id: 'transfer', label: 'Transfers' },
+];
+
 const SOURCE_TYPES = [
     { value: 'supplier', label: 'Supplier' },
     { value: 'warehouse', label: 'Warehouse' },
@@ -219,7 +227,7 @@ const ItemSearchSelect = ({
 
 const StockMovementRegisterPage = () => {
     const navigate = useNavigate();
-    const [searchParams] = useSearchParams();
+    const [searchParams, setSearchParams] = useSearchParams();
     const { can } = useAuth();
     const { recordActivity } = useActivity();
     const shell = useShellBridge();
@@ -722,17 +730,33 @@ const StockMovementRegisterPage = () => {
     };
     const sectionTitle = (t: string) => t;
 
-    const filterValues: Record<string, any> = { ...filters };
+    const { movement_type: _typeTab, ...filterValues }: Record<string, any> = filters;
     const handleFilterChange = (next: Record<string, any>) => {
         setFilters((prev) => {
             const merged: any = { ...prev };
-            Object.keys(prev).forEach((k) => { merged[k] = next[k] ? String(next[k]) : ''; });
+            Object.keys(prev).forEach((k) => { if (k !== 'movement_type') merged[k] = next[k] ? String(next[k]) : ''; });
             return merged;
         });
     };
+    // Movement type is a row-2 tab driven by the same ?type= URL param (the
+    // /transfers and /adjustments redirects land here); the API query is the
+    // same movement_type filter as before.
+    const urlType = searchParams.get('type') || '';
+    useEffect(() => {
+        setFilters((prev) => (prev.movement_type === urlType ? prev : { ...prev, movement_type: urlType }));
+    }, [urlType]);
+    const handleTypeTab = (id: string) => {
+        const next = id === 'all' ? '' : id;
+        setFilters((prev) => ({ ...prev, movement_type: next }));
+        setSearchParams((prev) => {
+            const sp = new URLSearchParams(prev);
+            if (next) sp.set('type', next); else sp.delete('type');
+            return sp;
+        }, { replace: true });
+    };
     const clearFilters = () =>
         setFilters({
-            movement_type: '', reference_number: '', warehouse_id: '', project_id: '',
+            movement_type: filters.movement_type, reference_number: '', warehouse_id: '', project_id: '',
             work_order_id: '', source_type: '', date_from: '', date_to: '',
         });
 
@@ -769,17 +793,14 @@ const StockMovementRegisterPage = () => {
                 onSelect: () => { resetForm(); setIsModalOpen(true); },
                 gate: { feature: { state: adjustStockState, loading: shell?.effectiveFlagsLoaded === false, onUpgradeClick: () => navigate('/org/billing') } },
             } : undefined}
+            tabs={{
+                name: 'movement-type-tabs',
+                items: MOVEMENT_TYPE_TABS,
+                value: filters.movement_type || 'all',
+                onChange: handleTypeTab,
+            }}
             filters={{
                 fields: [
-                    {
-                        key: 'movement_type', label: 'Movement Type', type: 'select',
-                        options: [
-                            { value: 'inbound', label: 'Inbound' },
-                            { value: 'outbound', label: 'Outbound' },
-                            { value: 'adjustment', label: 'Adjustment' },
-                            { value: 'transfer', label: 'Transfer' },
-                        ],
-                    },
                     {
                         key: 'reference_number', label: 'Reference Number', type: 'custom',
                         render: (v: any, set: (n: any) => void) => (

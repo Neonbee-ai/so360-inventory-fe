@@ -54,7 +54,7 @@ describe('StockMovementRegisterPage (Comb)', () => {
   it('Given the page / When rendered / Then title and New Transaction action show', async () => {
     renderPage();
     expect(screen.getByRole('heading', { name: 'Stock Transactions' })).toBeInTheDocument();
-    expect(await screen.findByText('New Transaction')).toBeInTheDocument();
+    expect(await screen.findByText('New transaction')).toBeInTheDocument();
   });
 
   it('Given a pending fetch / When rendered / Then the loading skeleton shows', () => {
@@ -68,19 +68,37 @@ describe('StockMovementRegisterPage (Comb)', () => {
     expect(await screen.findByText('No stock movements found.')).toBeInTheDocument();
   });
 
-  it('Given the filters drawer / When a movement type is chosen / Then it is sent to the API', async () => {
+  it('Given the type tabs / When Transfers is chosen / Then movement_type is sent to the API', async () => {
     renderPage();
     await waitFor(() => expect(inv.getMovements).toHaveBeenCalled());
-    fireEvent.click(screen.getByTestId('filters-button'));
-    fireEvent.change(screen.getByLabelText('Movement Type'), { target: { value: 'transfer' } });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Transfers' }));
     await waitFor(() =>
       expect(inv.getMovements).toHaveBeenLastCalledWith(expect.objectContaining({ movement_type: 'transfer' })),
     );
   });
 
+  it('Given the redirect URL ?type=adjustment / When rendered / Then the Adjustments tab is active, the API gets movement_type and no filter chip appears', async () => {
+    render(<MemoryRouter initialEntries={['/inventory/movements?type=adjustment']}><StockMovementRegisterPage /></MemoryRouter>);
+    await waitFor(() =>
+      expect(inv.getMovements).toHaveBeenCalledWith(expect.objectContaining({ movement_type: 'adjustment' })),
+    );
+    expect(await screen.findByRole('tab', { name: 'Adjustments' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByTestId('filter-chips')).toBeNull();
+  });
+
+  it('Given a type tab is active / When All is chosen / Then movement_type is dropped from the query', async () => {
+    render(<MemoryRouter initialEntries={['/inventory/movements?type=transfer']}><StockMovementRegisterPage /></MemoryRouter>);
+    await waitFor(() => expect(inv.getMovements).toHaveBeenCalledWith(expect.objectContaining({ movement_type: 'transfer' })));
+    fireEvent.click(await screen.findByRole('tab', { name: 'All' }));
+    await waitFor(() => {
+      const last = inv.getMovements.mock.calls.at(-1)?.[0] ?? {};
+      expect(last).not.toHaveProperty('movement_type');
+    });
+  });
+
   it('Given New Transaction clicked / When the modal opens / Then the footer has Cancel and Record Transaction', async () => {
     renderPage();
-    fireEvent.click(await screen.findByText('New Transaction'));
+    fireEvent.click(await screen.findByText('New transaction'));
     expect(await screen.findByRole('dialog', { name: 'Record Stock Transaction' })).toBeInTheDocument();
     expect(screen.getByText('Cancel')).toBeInTheDocument();
     expect(screen.getByText('Record Transaction')).toBeInTheDocument();
@@ -90,6 +108,6 @@ describe('StockMovementRegisterPage (Comb)', () => {
     mockCan.mockImplementation(() => false);
     renderPage();
     await waitFor(() => expect(inv.getMovements).toHaveBeenCalled());
-    expect(screen.queryByText('New Transaction')).not.toBeInTheDocument();
+    expect(screen.queryByText('New transaction')).not.toBeInTheDocument();
   });
 });

@@ -181,14 +181,11 @@ describe('Stock Movement Register — filters', () => {
         );
     });
 
-    it('Given the filter panel is opened / When a movement type is chosen / Then it is sent as a server-side filter', async () => {
+    it('Given the type tabs / When Transfers is chosen / Then it is sent as a server-side filter', async () => {
         renderPage();
         await waitFor(() => expect(inv.getMovements).toHaveBeenCalled());
 
-        fireEvent.click(screen.getByText('Filters'));
-        fireEvent.change(screen.getByLabelText('Movement Type'), {
-            target: { value: 'transfer' },
-        });
+        fireEvent.click(await screen.findByRole('tab', { name: 'Transfers' }));
 
         await waitFor(() =>
             expect(inv.getMovements).toHaveBeenLastCalledWith(
@@ -202,7 +199,7 @@ describe('Stock Movement Register — entry form guards', () => {
     const openForm = async () => {
         renderPage();
         await waitFor(() => expect(inv.getLocations).toHaveBeenCalled());
-        fireEvent.click(screen.getByText('New Transaction'));
+        fireEvent.click(screen.getByText('New transaction'));
         await screen.findByText('Transaction Information');
     };
 
@@ -331,7 +328,7 @@ describe('Stock Movement Register — Project selector (Stock Input & Stock Outp
     const openForm = async () => {
         renderPage();
         await waitFor(() => expect(inv.getLocations).toHaveBeenCalled());
-        fireEvent.click(screen.getByText('New Transaction'));
+        fireEvent.click(screen.getByText('New transaction'));
         await screen.findByText('Transaction Information');
     };
 
@@ -418,12 +415,12 @@ describe('Stock Movement Register — RBAC gates New Transaction on stock.adjust
         mockCanSMR.mockImplementation((action: string) => action !== 'stock.adjust');
         renderPage();
         await waitFor(() => expect(inv.getMovements).toHaveBeenCalled());
-        expect(screen.queryByText('New Transaction')).not.toBeInTheDocument();
+        expect(screen.queryByText('New transaction')).not.toBeInTheDocument();
     });
 
     it('Given can("stock.adjust") is granted / When the page renders / Then New Transaction is shown', async () => {
         mockCanSMR.mockImplementation((action: string) => action === 'stock.adjust');
         renderPage();
-        await waitFor(() => expect(screen.getByText('New Transaction')).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText('New transaction')).toBeInTheDocument());
     });
 });
