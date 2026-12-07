@@ -159,6 +159,14 @@ beforeEach(() => {
 });
 
 describe('ItemDetailPage (Comb)', () => {
+  it('Given is_active true but lifecycle draft / When loaded / Then header shows Draft, not Active (Pulse c1534850)', async () => {
+    mockGetItem.mockResolvedValue(makeItem({ is_active: true, product_status: 'draft' }));
+    render(<ItemDetailPage />);
+    await waitFor(() => expect(screen.getAllByRole('heading', { name: 'Premium Widget' })[0]).toBeInTheDocument());
+    expect(screen.getAllByText('Draft').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Active')).not.toBeInTheDocument();
+  });
+
   it('Given an item / When loaded / Then shows title, catalog trail and Edit primary action', async () => {
     render(<ItemDetailPage />);
     await waitFor(() => expect(screen.getAllByRole('heading', { name: 'Premium Widget' })[0]).toBeInTheDocument());
