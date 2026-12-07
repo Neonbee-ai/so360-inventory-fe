@@ -23,6 +23,7 @@ import TabNavigation from './item-create/components/TabNavigation';
 import FormSection from './item-create/components/FormSection';
 import { imageMetaForUrls, type ImageMetaEntry } from '../utils/imageMeta';
 import type { TaxCodeOption } from './item-create/tabs/PricingTab';
+import { getItemStatusDisplay } from '../utils/itemStatusDisplay';
 import LifecycleStatusPanel from '../components/lifecycle/LifecycleStatusPanel';
 import { useInventoryFormatters, useInventoryCurrencySymbol } from '../utils/formatters';
 import { parseUtcDate } from '../utils/datetime';
@@ -496,7 +497,7 @@ const ItemDetailPage = () => {
                 trail={[{ label: 'Catalog', onClick: () => navigate('/inventory/items') }]}
                 status={isEditing
                     ? <Badge tone="info">Editing</Badge>
-                    : <Badge tone={item.is_active ? 'success' : 'neutral'}>{item.is_active ? 'Active' : 'Inactive'}</Badge>}
+                    : <Badge tone={getItemStatusDisplay(item).tone}>{getItemStatusDisplay(item).label}</Badge>}
                 secondaryActions={isEditing ? [
                     <Button key="cancel-editing" variant="secondary" onClick={handleCancelEdit}>Cancel Editing</Button>,
                 ] : undefined}
@@ -883,7 +884,7 @@ const ItemDetailPage = () => {
 
                                             <FormSection title="Status">
                                                 <div className="p-4 bg-surface-raised/30 border border-line-strong/50 rounded-lg">
-                                                    <StatusPill label="Active" active={item.is_active} />
+                                                    <StatusPill label={getItemStatusDisplay(item).label} active={getItemStatusDisplay(item).isActive} />
                                                 </div>
                                             </FormSection>
                                         </div>
