@@ -403,11 +403,10 @@ const PRListPage = () => {
                             disabled={deptState === 'loading'}
                             onChange={(e: any) => setFormData(prev => ({ ...prev, department_id: (e?.target ? e.target.value : e) || '' }))}
                             options={[
-                                { value: '', label: deptState === 'loading' ? 'Loading departments...' : 'Not specified' },
+                                { value: '', label: deptState === 'loading' ? 'Loading departments...' : deptState === 'ready' && departments.length === 0 ? 'No departments set up - add them in People Connect > Departments' : 'Not specified' },
                                 ...departments.map(d => ({ value: d.id, label: d.detail ? `${d.name} (${d.detail})` : d.name })),
                             ]}
                             error={deptState === 'error' ? 'Departments could not be loaded. Check that you have access to People Connect departments, then reopen this form.' : undefined}
-                            hint={deptState === 'ready' && departments.length === 0 ? 'No departments are set up yet. Add them in People Connect > Departments.' : undefined}
                         />
                         <Select
                             label="Deliver To Warehouse"
