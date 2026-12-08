@@ -93,3 +93,17 @@ export function describeTerms(terms: VendorTerms | null, formatCurrency: (n: num
     if (terms.lead_time_days != null) parts.push(`Lead time ${terms.lead_time_days} day${terms.lead_time_days === 1 ? '' : 's'}`);
     return parts.length ? parts.join(' · ') : null;
 }
+
+/**
+ * Supplier SKU and lead time to send with a PO / RFQ line (Pulse e42a8604).
+ * Only keys that have a value are returned, so lines without supplier terms
+ * post exactly what they did before.
+ */
+export function vendorFieldsForPayload(line: { _terms?: VendorTerms | null }): { supplier_sku?: string; lead_time_days?: number } {
+    const t = line?._terms;
+    if (!t) return {};
+    return {
+        ...(t.vendor_sku ? { supplier_sku: t.vendor_sku } : {}),
+        ...(t.lead_time_days != null ? { lead_time_days: t.lead_time_days } : {}),
+    };
+}

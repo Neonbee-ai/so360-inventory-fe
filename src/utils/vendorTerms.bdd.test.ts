@@ -81,3 +81,19 @@ describe('describeTerms', () => {
         expect(describeTerms(null, money)).toBeNull();
     });
 });
+
+describe('vendorFieldsForPayload', () => {
+    it('given terms with sku and lead time, when building the payload, then both are sent', () => {
+        expect(vendorFieldsForPayload({ _terms: { vendor_sku: 'SK-1', price: 5, lead_time_days: 7 } })).toEqual({ supplier_sku: 'SK-1', lead_time_days: 7 });
+    });
+    it('given zero lead time, then it is still sent', () => {
+        expect(vendorFieldsForPayload({ _terms: { vendor_sku: null, price: null, lead_time_days: 0 } })).toEqual({ lead_time_days: 0 });
+    });
+    it('given only a sku, then lead time is omitted', () => {
+        expect(vendorFieldsForPayload({ _terms: { vendor_sku: 'SK-2', price: null, lead_time_days: null } })).toEqual({ supplier_sku: 'SK-2' });
+    });
+    it('given no terms, then nothing extra is sent', () => {
+        expect(vendorFieldsForPayload({ _terms: null })).toEqual({});
+        expect(vendorFieldsForPayload({})).toEqual({});
+    });
+});

@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { procurementService } from '../../services/procurementService';
 import { vendorService } from '../../services/vendorService';
 import { inventoryService } from '../../services/inventoryService';
-import { isVendorProductsEnabled, termsForVendor, applyVendorTerms, describeTerms } from '../../utils/vendorTerms';
+import { isVendorProductsEnabled, termsForVendor, applyVendorTerms, describeTerms, vendorFieldsForPayload } from '../../utils/vendorTerms';
 import { useBusinessSettings, useActivity, useShellBridge, useQuota } from '@so360/shell-context';
 import { Plus, X } from 'lucide-react';
 import { useInventoryFormatters } from '../../utils/formatters';
@@ -372,6 +372,7 @@ const POListPage = () => {
                     unit_price: parseFloat(i.unit_price),
                     description: i.description || undefined,
                     pr_line_id: i.pr_line_id || undefined,
+                    ...vendorFieldsForPayload(i),
                 })),
             });
             recordActivity({ eventType: 'inventory.po.created', eventCategory: 'financials', description: `Created Purchase Order #${formData.po_number}`, resourceType: 'po', resourceId: createdPO?.id }).catch(() => {});

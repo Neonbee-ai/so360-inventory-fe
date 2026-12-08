@@ -5,7 +5,7 @@ import { procurementService } from '../../services/procurementService';
 import { vendorService } from '../../services/vendorService';
 import { inventoryService } from '../../services/inventoryService';
 import { useShellBridge } from '@so360/shell-context';
-import { isVendorProductsEnabled, termsForVendor, applyVendorTerms, describeTerms } from '../../utils/vendorTerms';
+import { isVendorProductsEnabled, termsForVendor, applyVendorTerms, describeTerms, vendorFieldsForPayload } from '../../utils/vendorTerms';
 import ItemSearchSelector from '../../components/ItemSearchSelector';
 import { useInventoryFormatters } from '../../utils/formatters';
 import { Plus } from 'lucide-react';
@@ -184,6 +184,7 @@ const RFQListPage = () => {
                     quantity: parseFloat(String(l.quantity)),
                     uom: l.uom || undefined,
                     target_unit_price: l.target_unit_price ? parseFloat(String(l.target_unit_price)) : undefined,
+                    ...vendorFieldsForPayload(l),
                 })) : undefined,
             });
             toast.success(`RFQ ${created?.rfq_number || ''} created`);
