@@ -107,7 +107,9 @@ const ItemDetailPage = () => {
     const formatters = useInventoryFormatters();
     const currencySymbol = useInventoryCurrencySymbol();
     const { recordActivity } = useActivity();
-    const hsnSacMaster = isHsnSacMasterEnabled(useShellBridge());
+    const shellBridge = useShellBridge();
+    const hsnSacMaster = isHsnSacMasterEnabled(shellBridge);
+    const dealLineTasksOn = shellBridge?.isFeatureEnabled?.('submodule:projects:deal_line_tasks') === true;
     const [item, setItem] = useState<Item | null>(null);
     const [ledger, setLedger] = useState<StockMovement[]>([]);
     const [salesHistory, setSalesHistory] = useState<ItemSalesHistory | null>(null);
@@ -885,9 +887,11 @@ const ItemDetailPage = () => {
                                                 </div>
                                             </FormSection>
 
-                                            <FormSection title="Project tasks">
-                                                <ReadOnlyField label="Tasks from deal lines" value={item.task_mode === 'per_unit' ? 'One task per unit' : 'One task per line'} />
-                                            </FormSection>
+                                            {dealLineTasksOn && (
+                                                <FormSection title="Project tasks">
+                                                    <ReadOnlyField label="Tasks from deal lines" value={item.task_mode === 'per_unit' ? 'One task per unit' : 'One task per line'} />
+                                                </FormSection>
+                                            )}
 
                                             <FormSection title="Status">
                                                 <div className="p-4 bg-surface-raised/30 border border-line-strong/50 rounded-lg">
