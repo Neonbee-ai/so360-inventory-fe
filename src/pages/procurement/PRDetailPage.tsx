@@ -1,3 +1,4 @@
+import { lineItemLabel } from '../../utils/lineItemLabel';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { RecordNotFound, NOT_FOUND_ERROR, isNotFoundError } from '../../components/RecordNotFound';
@@ -23,7 +24,7 @@ interface PRLine {
     source_module?: string | null;
     source_id?: string | null;
     source_version?: number | null;
-    items?: { name: string; sku: string };
+    items?: { name: string; sku: string } | null;
 }
 
 interface LinkedPO {
@@ -450,12 +451,16 @@ const PRDetailPage = () => {
                             columns={[
                                 {
                                     key: 'item', header: 'Item',
-                                    render: (line: PRLine) => (
-                                        <>
-                                            <span className="text-fg font-medium">{line.items?.name || line.description}</span>
-                                            {line.items?.sku && <span className="block text-xs text-fg-subtle font-mono">{line.items.sku}</span>}
-                                        </>
-                                    ),
+                                    render: (line: PRLine) => {
+                                        const label = lineItemLabel(line);
+                                        return (
+                                            <>
+                                                <span className={label.unresolved ? 'text-fg-muted italic' : 'text-fg font-medium'}>{label.name}</span>
+                                                {label.sku && <span className="block text-xs text-fg-subtle font-mono">{label.sku}</span>}
+                                                {label.unresolved && label.ref && <span className="block text-xs text-fg-subtle font-mono">Ref {label.ref}</span>}
+                                            </>
+                                        );
+                                    },
                                 },
                                 { key: 'qty', header: 'Qty', align: 'center', render: (line: PRLine) => line.quantity },
                                 ...(pr.source_module ? [{

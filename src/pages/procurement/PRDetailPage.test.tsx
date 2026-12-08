@@ -155,6 +155,33 @@ describe('PRDetailPage', () => {
     });
   });
 
+  describe('Given PR lines whose item cannot be resolved (Pulse 1a81e13b)', () => {
+    it('When items is null and the line has no description / Then shows the Item unavailable fallback with the short id', async () => {
+      mockGetPRDetail.mockResolvedValue(makePR({ pr_lines: [makePRLine({ items: null, description: '', item_id: 'abcdef1234567' })] }));
+      render(<PRDetailPage />);
+      await waitFor(() => {
+        expect(screen.getByText('Item unavailable')).toBeInTheDocument();
+      });
+      expect(screen.getByText('Ref abcdef12')).toBeInTheDocument();
+    });
+
+    it('When items is null but the line has a description / Then the description is shown, not a blank cell', async () => {
+      mockGetPRDetail.mockResolvedValue(makePR({ pr_lines: [makePRLine({ items: null, description: 'Custom fabrication' })] }));
+      render(<PRDetailPage />);
+      await waitFor(() => {
+        expect(screen.getByText('Custom fabrication')).toBeInTheDocument();
+      });
+    });
+
+    it('When the catalog item resolves / Then name and SKU are both shown', async () => {
+      mockGetPRDetail.mockResolvedValue(makePR({ pr_lines: [makePRLine()] }));
+      render(<PRDetailPage />);
+      await waitFor(() => {
+        expect(screen.getByText('STP-001')).toBeInTheDocument();
+      });
+    });
+  });
+
   describe('Given API on mount', () => {
     it('When component mounts / Then calls getPRDetail with id', async () => {
       render(<PRDetailPage />);
