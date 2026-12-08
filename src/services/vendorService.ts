@@ -354,6 +354,23 @@ class VendorService {
         return this.request(`/${vendorId}/activity?limit=${limit}`);
     }
 
+    // Products supplied (Pulse 66ad4e77): vendor <-> Inventory item links.
+    async listSuppliedItems(vendorId: string) {
+        return this.request(`/${vendorId}/items`);
+    }
+
+    async addSuppliedItem(vendorId: string, dto: Record<string, unknown>) {
+        return this.request(`/${vendorId}/items`, { method: 'POST', body: JSON.stringify(dto) });
+    }
+
+    async updateSuppliedItem(vendorId: string, linkId: string, dto: Record<string, unknown>) {
+        return this.request(`/${vendorId}/items/${linkId}`, { method: 'PATCH', body: JSON.stringify(dto) });
+    }
+
+    async removeSuppliedItem(vendorId: string, linkId: string) {
+        return this.request(`/${vendorId}/items/${linkId}`, { method: 'DELETE' });
+    }
+
     async listBankAccounts(vendorId: string, activeOnly = false) {
         return this.request(`/${vendorId}/bank-accounts${activeOnly ? '?active=true' : ''}`);
     }

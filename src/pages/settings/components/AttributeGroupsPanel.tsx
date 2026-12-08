@@ -31,10 +31,16 @@ import type { AttributeGroup, ProductTypeAttribute, SurfacePlacements } from '..
  * a merchant saves an unrelated change.
  */
 
-const KNOWN_SURFACES: { key: string; label: string; hint: string }[] = [
+const KNOWN_SURFACES: { key: string; label: string; hint: string; defaultOn?: boolean }[] = [
     { key: 'card', label: 'Show on product card', hint: 'Values appear under the product in listings.' },
     { key: 'pdp_specs', label: 'Show in product specs', hint: 'Values appear in the product page spec block.' },
+    // Pulse 66ad4e77: absent = shown. Turn off for internal-only groups (e.g. Rack Number).
+    { key: 'vendor_specs', label: 'Show on supplier specs', hint: 'Values can be entered per supplier under Vendor > Products supplied.', defaultOn: true },
 ];
+
+/** Switch state for a surface: a surface with defaultOn is shown unless explicitly false. */
+const isSurfaceOn = (placements: SurfacePlacements | null | undefined, surface: { key: string; defaultOn?: boolean }) =>
+    surface.defaultOn ? placements?.[surface.key] !== false : Boolean(placements?.[surface.key]);
 
 const MAX_LABEL_LENGTH = 60;
 const MAX_ORDER = 999;
@@ -411,7 +417,7 @@ const AttributeGroupsPanel: React.FC<AttributeGroupsPanelProps> = ({
                                             name={`form-${surface.key}`}
                                             label={surface.label}
                                             description={surface.hint}
-                                            checked={Boolean(form.placements[surface.key])}
+                                            checked={isSurfaceOn(form.placements, surface)}
                                             onCheckedChange={checked => setPlacement(surface.key, checked)}
                                         />
                                     </div>
@@ -510,7 +516,7 @@ const AttributeGroupsPanel: React.FC<AttributeGroupsPanelProps> = ({
                                                     name={`${group.group_key}-${surface.key}`}
                                                     label={surface.label}
                                                     description={surface.hint}
-                                                    checked={Boolean(group.placements?.[surface.key])}
+                                                    checked={isSurfaceOn(group.placements, surface)}
                                                     disabled={!canManage || busyGroupId === group.id}
                                                     onCheckedChange={checked =>
                                                         togglePlacement(group, surface.key, checked)
