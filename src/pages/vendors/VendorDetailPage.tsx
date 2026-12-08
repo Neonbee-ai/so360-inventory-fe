@@ -10,6 +10,7 @@ import { vendorService } from '../../services/vendorService';
 import { useAuth } from '../../hooks/useAuth';
 import { CreateInvoiceModal } from '../../components/vendors/CreateInvoiceModal';
 import { VendorBankAccountsSection } from '../../components/vendors/VendorBankAccountsSection';
+import { VendorProductsSection } from '../../components/vendors/VendorProductsSection';
 import { VendorDocumentsSection } from '../../components/vendors/VendorDocumentsSection';
 import { VendorActivitySection } from '../../components/vendors/VendorActivitySection';
 import { useActivity, useShellBridge } from '@so360/shell-context';
@@ -306,6 +307,7 @@ const VendorDetailPage = () => {
                 ] : undefined}
             >
                 <div className="flex flex-col gap-nb-4">
+                        {id && <VendorProductsSection vendorId={id} />}
                         {id && <VendorBankAccountsSection vendorId={id} />}
                         {id && <VendorDocumentsSection vendorId={id} />}
 
