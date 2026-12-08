@@ -167,6 +167,11 @@ class ProcurementService {
         return this.request(`/pr/${id}/submit`, { method: 'PATCH' });
     }
 
+    /** Edit a draft or returned requisition (header + existing line quantity/price). */
+    async updatePR(id: string, dto: Record<string, any>) {
+        return this.request(`/pr/${id}`, { method: 'PATCH', body: JSON.stringify(dto) });
+    }
+
     async returnPR(id: string, reason: string) {
         return this.request(`/pr/${id}/return`, { method: 'PATCH', body: JSON.stringify({ reason }) });
     }

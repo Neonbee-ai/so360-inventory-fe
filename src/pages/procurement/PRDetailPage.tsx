@@ -7,7 +7,7 @@ import { rfqService } from '../../services/rfqService';
 import { useActivity, useShellBridge } from '@so360/shell-context';
 import {
     toast, getErrorMessage, useConfirm, DetailPageTemplate, Button, Badge, StatusBadge, SectionCard, DescriptionList,
-    DataTable, EmptyState, Grid, Modal, TextField,
+    DataTable, EmptyState, Grid, Modal, TextField, FieldGrid,
 } from '@so360/design-system';
 import { useInventoryFormatters } from '../../utils/formatters';
 
@@ -69,6 +69,8 @@ interface PR {
     id: string;
     status: string;
     description: string;
+    justification?: string | null;
+    metadata?: { returned?: { reason?: string } } | null;
     required_date: string;
     created_at: string;
     requester?: { full_name: string; email: string };
@@ -95,6 +97,13 @@ const SOURCE_ROUTES: Record<string, { label: string; flag: string; path: (id: st
     inventory: { label: 'Reorder signal', flag: 'module:inventory', path: () => '/inventory/items' },
 };
 
+interface EditDraft {
+    required_date: string;
+    description: string;
+    justification: string;
+    lines: { id: string; label: string; quantity: string; price: string }[];
+}
+
 const PRDetailPage = () => {
     const [confirm, confirmDialog] = useConfirm();
     const [inputDialog, setInputDialog] = useState<{ kind: 'reject'; target: string; value: string } | null>(null);
@@ -112,6 +121,8 @@ const PRDetailPage = () => {
     const shell = useShellBridge() as any;
     const [coverage, setCoverage] = useState<any[] | null>(null);
     const [returnDialog, setReturnDialog] = useState<{ reason: string } | null>(null);
+    const [editDialog, setEditDialog] = useState<EditDraft | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
     const flagOn = (flag: string) => { try { return shell?.isFeatureEnabled?.(flag) === true; } catch { return false; } };
     const rfqEnabled = (() => { try { return shell?.isFeatureEnabled?.(RFQ_FLAG) === true; } catch { return false; } })();
 
@@ -253,6 +264,50 @@ const PRDetailPage = () => {
         }
     };
 
+    const openEdit = () => {
+        if (!pr) return;
+        setEditDialog({
+            required_date: pr.required_date ? String(pr.required_date).slice(0, 10) : '',
+            description: pr.description || '',
+            justification: pr.justification || '',
+            lines: (pr.pr_lines || []).map((l) => ({
+                id: l.id,
+                label: l.items?.name || l.description || 'Item',
+                quantity: String(l.quantity ?? ''),
+                price: String(l.estimated_unit_price ?? ''),
+            })),
+        });
+    };
+
+    const saveEdit = async () => {
+        if (!id || !editDialog) return;
+        const badLine = editDialog.lines.find((l) => !(parseFloat(l.quantity) > 0) || !(parseFloat(l.price || '0') >= 0));
+        if (badLine) {
+            toast.warning(`Check "${badLine.label}": quantity must be greater than 0 and price cannot be negative.`);
+            return;
+        }
+        setIsSaving(true);
+        try {
+            await procurementService.updatePR(id, {
+                required_date: editDialog.required_date || undefined,
+                description: editDialog.description || undefined,
+                justification: editDialog.justification || undefined,
+                lines: editDialog.lines.map((l) => ({
+                    id: l.id,
+                    quantity: parseFloat(l.quantity),
+                    estimated_unit_price: parseFloat(l.price || '0'),
+                })),
+            });
+            setEditDialog(null);
+            toast.success('Requisition updated');
+            await fetchPR();
+        } catch (err: any) {
+            toast.error(getErrorMessage(err, 'Failed to update the requisition'));
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
     const submitReturn = async () => {
         if (!id || !returnDialog?.reason.trim()) return;
         try {
@@ -339,6 +394,7 @@ const PRDetailPage = () => {
         { label: 'Required Date', value: pr.required_date ? formatters.formatDate(pr.required_date) : 'Not set' },
         { label: 'Created', value: formatters.formatDateTime(pr.created_at) },
         pr.description ? { label: 'Description', value: pr.description } : null,
+        pr.status === 'returned' && pr.metadata?.returned?.reason ? { label: 'Returned for clarification', value: pr.metadata.returned.reason } : null,
         pr.source_module ? { label: 'Origin', value: originLabel(pr.source_module, pr.source_id, pr.source_version, pr.source_change_pending) } : null,
         { label: 'Estimated Total', value: `${formatters.formatCurrency(totalAmount)} (${pr.pr_lines?.length || 0} line items)` },
     ].filter(Boolean) as { label: string; value: React.ReactNode }[];
@@ -358,6 +414,7 @@ const PRDetailPage = () => {
         secondaryList.push(<Button key="close" variant="secondary" onClick={handleClosePR} disabled={isLoading}>Close PR</Button>);
     }
     if (['draft', 'returned'].includes(pr.status)) {
+        secondaryList.push(<Button key="edit" variant="secondary" onClick={openEdit} disabled={isLoading}>Edit requisition</Button>);
         secondaryList.push(<Button key="submit" variant="secondary" onClick={handleSubmitPR} disabled={isLoading}>Submit for approval</Button>);
     }
     if (pr.status === 'pending_approval' && flagOn(RETURN_FLAG)) {
@@ -397,6 +454,63 @@ const PRDetailPage = () => {
                     onChange={(e) => setInputDialog((d) => (d ? { ...d, value: e.target.value } : d))}
                     autoFocus
                 />
+            </Modal>
+            <Modal
+                open={!!editDialog}
+                onClose={() => setEditDialog(null)}
+                size="md"
+                name="pr-edit-dialog"
+                title="Edit requisition"
+                footer={(
+                    <>
+                        <Button variant="secondary" onClick={() => setEditDialog(null)}>Cancel</Button>
+                        <Button onClick={saveEdit} disabled={isSaving}>{isSaving ? 'Saving...' : 'Save changes'}</Button>
+                    </>
+                )}
+            >
+                <div className="space-y-nb-3">
+                    <FieldGrid columns={2}>
+                        <TextField
+                            name="pr-edit-required-date"
+                            label="Required Date"
+                            type="date"
+                            value={editDialog?.required_date ?? ''}
+                            onChange={(e: any) => setEditDialog((d) => (d ? { ...d, required_date: e.target.value } : d))}
+                        />
+                        <TextField
+                            name="pr-edit-description"
+                            label="Description"
+                            type="text"
+                            value={editDialog?.description ?? ''}
+                            onChange={(e: any) => setEditDialog((d) => (d ? { ...d, description: e.target.value } : d))}
+                        />
+                    </FieldGrid>
+                    <TextField
+                        name="pr-edit-justification"
+                        label="Justification"
+                        type="text"
+                        value={editDialog?.justification ?? ''}
+                        onChange={(e: any) => setEditDialog((d) => (d ? { ...d, justification: e.target.value } : d))}
+                    />
+                    {(editDialog?.lines ?? []).map((l, i) => (
+                        <FieldGrid key={l.id} columns={2}>
+                            <TextField
+                                name={`pr-edit-qty-${i}`}
+                                label={`${l.label} - Quantity`}
+                                type="number"
+                                value={l.quantity}
+                                onChange={(e: any) => setEditDialog((d) => (d ? { ...d, lines: d.lines.map((x) => (x.id === l.id ? { ...x, quantity: e.target.value } : x)) } : d))}
+                            />
+                            <TextField
+                                name={`pr-edit-price-${i}`}
+                                label={`${l.label} - Est. Price`}
+                                type="number"
+                                value={l.price}
+                                onChange={(e: any) => setEditDialog((d) => (d ? { ...d, lines: d.lines.map((x) => (x.id === l.id ? { ...x, price: e.target.value } : x)) } : d))}
+                            />
+                        </FieldGrid>
+                    ))}
+                </div>
             </Modal>
             <Modal
                 open={!!returnDialog}

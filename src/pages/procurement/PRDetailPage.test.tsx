@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { toast } from '@so360/design-system';
 import React from 'react';
 
 const mockGetPRDetail = vi.fn();
 const mockApprovePR = vi.fn();
 const mockGetConversionPayload = vi.fn();
 const mockClosePR = vi.fn();
+const mockSubmitPR = vi.fn();
+const mockUpdatePR = vi.fn();
 const mockNavigate = vi.fn();
 
 vi.mock('../../services/procurementService', () => ({
@@ -15,6 +18,8 @@ vi.mock('../../services/procurementService', () => ({
     approvePR: (...args: any[]) => mockApprovePR(...args),
     getConversionPayload: (...args: any[]) => mockGetConversionPayload(...args),
     closePR: (...args: any[]) => mockClosePR(...args),
+    submitPR: (...args: any[]) => mockSubmitPR(...args),
+    updatePR: (...args: any[]) => mockUpdatePR(...args),
   },
 }));
 
@@ -152,6 +157,87 @@ describe('PRDetailPage', () => {
       await waitFor(() => {
         expect(screen.getByText('Stapler')).toBeInTheDocument();
       });
+    });
+  });
+
+  describe('Given a returned requisition (Pulse 9f97a34c)', () => {
+    const returned = () => makePR({
+      status: 'returned',
+      required_date: '2026-12-01',
+      metadata: { returned: { reason: 'Please confirm the quantity' } },
+      pr_lines: [makePRLine({ id: 'line-9', quantity: 1, estimated_unit_price: 18.99 })],
+    });
+    beforeEach(() => {
+      vi.spyOn(toast, 'success').mockReturnValue('t');
+      vi.spyOn(toast, 'error').mockReturnValue('t');
+      vi.spyOn(toast, 'warning').mockReturnValue('t');
+      mockGetPRDetail.mockResolvedValue(returned());
+      mockUpdatePR.mockResolvedValue({});
+      mockSubmitPR.mockResolvedValue({});
+    });
+
+    it('When opened / Then the clarification reason and an Edit button are shown', async () => {
+      render(<PRDetailPage />);
+      await waitFor(() => expect(screen.getByText('Please confirm the quantity')).toBeInTheDocument());
+      expect(screen.getByText('Edit requisition')).toBeInTheDocument();
+      expect(screen.getByText('Submit for approval')).toBeInTheDocument();
+    });
+
+    it('When the status is approved / Then there is no Edit button', async () => {
+      mockGetPRDetail.mockResolvedValue(makePR({ status: 'approved' }));
+      render(<PRDetailPage />);
+      await waitFor(() => expect(screen.getByText('Stapler')).toBeInTheDocument());
+      expect(screen.queryByText('Edit requisition')).not.toBeInTheDocument();
+    });
+
+    it('When the requester fixes the date and quantity and saves / Then updatePR gets the changes and the PR reloads', async () => {
+      render(<PRDetailPage />);
+      await waitFor(() => screen.getByText('Edit requisition'));
+      fireEvent.click(screen.getByText('Edit requisition'));
+      fireEvent.change(screen.getByLabelText('Required Date'), { target: { value: '2999-01-01' } });
+      fireEvent.change(screen.getByLabelText('Stapler - Quantity'), { target: { value: '4' } });
+      fireEvent.click(screen.getByText('Save changes'));
+      await waitFor(() => expect(mockUpdatePR).toHaveBeenCalledWith('12345678-aaaa-bbbb-cccc-dddddddddddd', expect.objectContaining({
+        required_date: '2999-01-01',
+        lines: [{ id: 'line-9', quantity: 4, estimated_unit_price: 18.99 }],
+      })));
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Requisition updated'));
+      expect(mockGetPRDetail.mock.calls.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it('When a quantity is zero / Then a warning is shown and nothing is saved', async () => {
+      render(<PRDetailPage />);
+      await waitFor(() => screen.getByText('Edit requisition'));
+      fireEvent.click(screen.getByText('Edit requisition'));
+      fireEvent.change(screen.getByLabelText('Stapler - Quantity'), { target: { value: '0' } });
+      fireEvent.click(screen.getByText('Save changes'));
+      expect(toast.warning).toHaveBeenCalled();
+      expect(mockUpdatePR).not.toHaveBeenCalled();
+    });
+
+    it('When the server rejects the edit / Then its reason is shown', async () => {
+      mockUpdatePR.mockRejectedValue(new Error('required_date cannot be in the past'));
+      render(<PRDetailPage />);
+      await waitFor(() => screen.getByText('Edit requisition'));
+      fireEvent.click(screen.getByText('Edit requisition'));
+      fireEvent.click(screen.getByText('Save changes'));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('required_date cannot be in the past'));
+    });
+
+    it('When resubmission fails validation / Then the actionable reason is shown to the requester', async () => {
+      mockSubmitPR.mockRejectedValue(new Error('Requisition failed validation: Required date cannot be in the past'));
+      render(<PRDetailPage />);
+      await waitFor(() => screen.getByText('Submit for approval'));
+      fireEvent.click(screen.getByText('Submit for approval'));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Requisition failed validation: Required date cannot be in the past'));
+    });
+
+    it('When resubmission succeeds / Then the same requisition is submitted and reloaded', async () => {
+      render(<PRDetailPage />);
+      await waitFor(() => screen.getByText('Submit for approval'));
+      fireEvent.click(screen.getByText('Submit for approval'));
+      await waitFor(() => expect(mockSubmitPR).toHaveBeenCalledWith('12345678-aaaa-bbbb-cccc-dddddddddddd'));
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Requisition submitted for approval'));
     });
   });
 
