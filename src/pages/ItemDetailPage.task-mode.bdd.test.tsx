@@ -176,13 +176,13 @@ describe('ItemDetailPage - project task mode (Pulse b1512967)', () => {
     mockGetItem.mockResolvedValue(makeItem({ task_mode: 'per_unit' }));
     render(<ItemDetailPage />);
     await waitFor(() => screen.getByText('Edit'));
-    fireEvent.click(screen.getByText('Stock & Tracking'));
+    fireEvent.click(screen.getAllByText('Stock')[0]);
     expect(await screen.findByText('One task per unit')).toBeInTheDocument();
   });
   it('Given the item has no task_mode / When the stock tab is viewed / Then it falls back to One task per line', async () => {
     render(<ItemDetailPage />);
     await waitFor(() => screen.getByText('Edit'));
-    fireEvent.click(screen.getByText('Stock & Tracking'));
+    fireEvent.click(screen.getAllByText('Stock')[0]);
     expect(await screen.findByText('One task per line')).toBeInTheDocument();
   });
   it('Given a per_unit item / When saved from edit / Then task_mode per_unit is sent', async () => {
