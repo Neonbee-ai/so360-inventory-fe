@@ -1,8 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { rfqService } from '../../services/rfqService';
 import { procurementService } from '../../services/procurementService';
 import { vendorService } from '../../services/vendorService';
+import { inventoryService } from '../../services/inventoryService';
+import { useShellBridge } from '@so360/shell-context';
+import { isVendorProductsEnabled, termsForVendor, applyVendorTerms, describeTerms } from '../../utils/vendorTerms';
 import ItemSearchSelector from '../../components/ItemSearchSelector';
 import { useInventoryFormatters } from '../../utils/formatters';
 import { Plus } from 'lucide-react';
@@ -62,6 +65,7 @@ const EMPTY_FORM = {
 const RFQListPage = () => {
     const navigate = useNavigate();
     const formatters = useInventoryFormatters();
+    const shell = useShellBridge();
     const [rfqs, setRfqs] = useState<RFQ[]>([]);
     const [loading, setLoading] = useState(true);
     const [fetchError, setFetchError] = useState<string | null>(null);
@@ -111,9 +115,41 @@ const RFQListPage = () => {
 
     const updateLine = (idx: number, field: string, value: any) => {
         const next = [...lines];
-        next[idx] = { ...next[idx], [field]: value };
+        next[idx] = { ...next[idx], [field]: value, ...(field === 'target_unit_price' ? { _priceTouched: true } : {}) };
         setLines(next);
     };
+
+    // Supplier terms (Pulse e42a8604): an RFQ goes to several vendors, so a target
+    // price / lead time is only prefilled when exactly one vendor is invited.
+    const vendorTermsOn = isVendorProductsEnabled(shell);
+    const soleVendorId = vendorIds.length === 1 ? vendorIds[0] : '';
+    const itemVendorsCache = useRef(new Map<string, Promise<any[]>>());
+    const termsSignature = `${soleVendorId}|${lines.map((l) => l.item_id || '').join(',')}`;
+    useEffect(() => {
+        if (!vendorTermsOn || !showForm) return;
+        lines.forEach((ln) => {
+            if (!ln.item_id) return;
+            const key = `${soleVendorId}:${ln.item_id}`;
+            if (ln._termsKey === key) return;
+            if (!soleVendorId) {
+                // no single vendor: drop what an earlier single-vendor choice filled in
+                if (ln._terms || ln._auto) {
+                    setLines((prev) => prev.map((p) => (p.item_id === ln.item_id && p._termsKey !== key ? applyVendorTerms(p, null, key, { priceField: 'target_unit_price' }) : p)));
+                }
+                return;
+            }
+            let rows = itemVendorsCache.current.get(ln.item_id);
+            if (!rows) {
+                rows = inventoryService.listItemVendors(ln.item_id).catch(() => []);
+                itemVendorsCache.current.set(ln.item_id, rows);
+            }
+            rows.then((list) => {
+                const terms = termsForVendor(list, soleVendorId);
+                setLines((prev) => prev.map((p) => (p.item_id === ln.item_id && p._termsKey !== key ? applyVendorTerms(p, terms, key, { priceField: 'target_unit_price' }) : p)));
+            });
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [termsSignature, showForm, vendorTermsOn]);
 
     const toggleVendor = (id: string) =>
         setVendorIds(prev => prev.includes(id) ? prev.filter(v => v !== id) : [...prev, id]);
@@ -336,6 +372,10 @@ const RFQListPage = () => {
                                                     item_id: selected.id,
                                                     _selectedName: `${selected.name} (${selected.sku})`,
                                                     target_unit_price: selected.price ?? next[idx].target_unit_price,
+                                                    _priceTouched: false,
+                                                    _termsKey: undefined,
+                                                    _terms: null,
+                                                    _auto: undefined,
                                                 };
                                                 setLines(next);
                                             }}
@@ -357,6 +397,11 @@ const RFQListPage = () => {
                                 </div>
                                 <TextField name="description-specification-optional" aria-label={`Description for line ${idx + 1}`} placeholder="Description / specification (optional)" value={line.description}
                                     onChange={(e: any) => updateLine(idx, 'description', e.target.value)} />
+                                {describeTerms(line._terms, formatters.formatCurrency) && (
+                                    <div className="text-nb-caption text-fg-subtle" data-testid={`supplier-terms-${idx}`}>
+                                        {describeTerms(line._terms, formatters.formatCurrency)}
+                                    </div>
+                                )}
                             </div>
                         ))}
                     </div>

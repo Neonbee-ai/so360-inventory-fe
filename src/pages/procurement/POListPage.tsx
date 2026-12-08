@@ -2,6 +2,8 @@ import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { procurementService } from '../../services/procurementService';
 import { vendorService } from '../../services/vendorService';
+import { inventoryService } from '../../services/inventoryService';
+import { isVendorProductsEnabled, termsForVendor, applyVendorTerms, describeTerms } from '../../utils/vendorTerms';
 import { useBusinessSettings, useActivity, useShellBridge, useQuota } from '@so360/shell-context';
 import { Plus, X } from 'lucide-react';
 import { useInventoryFormatters } from '../../utils/formatters';
@@ -270,8 +272,38 @@ const POListPage = () => {
     const updateItem = (index: number, field: string, value: any) => {
         const newItems = [...items];
         newItems[index][field] = value;
+        // a hand-typed price must never be replaced by supplier terms
+        if (field === 'unit_price') newItems[index]._priceTouched = true;
         setItems(newItems);
     };
+
+    // Supplier terms (Pulse e42a8604): when an item and a vendor are both chosen,
+    // prefill supplier SKU, last price and lead time from the vendor <-> item link.
+    const vendorTermsOn = isVendorProductsEnabled(shell);
+    const itemVendorsCache = useRef(new Map<string, Promise<any[]>>());
+    const termsSignature = `${formData.vendor_id}|${items.map((i) => i.item_id || '').join(',')}`;
+    useEffect(() => {
+        if (!vendorTermsOn || !showForm || !formData.vendor_id) return;
+        const vendorId = formData.vendor_id;
+        items.forEach((it) => {
+            if (!it.item_id) return;
+            const key = `${vendorId}:${it.item_id}`;
+            if (it._termsKey === key) return;
+            let rows = itemVendorsCache.current.get(it.item_id);
+            if (!rows) {
+                rows = inventoryService.listItemVendors(it.item_id).catch(() => []);
+                itemVendorsCache.current.set(it.item_id, rows);
+            }
+            rows.then((list) => {
+                const terms = termsForVendor(list, vendorId);
+                setItems((prev) => prev.map((p) =>
+                    p.item_id === it.item_id && p._termsKey !== key
+                        ? applyVendorTerms(p, terms, key, { priceField: 'unit_price', descField: 'description' })
+                        : p));
+            });
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [termsSignature, showForm, vendorTermsOn]);
 
     const updateItemWithProduct = (index: number, selected: { id: string; name: string; sku: string; price?: number; tax_code_id?: string }) => {
         const newItems = [...items];
@@ -280,6 +312,10 @@ const POListPage = () => {
             item_id: selected.id,
             _selectedName: `${selected.name} (${selected.sku})`,
             unit_price: selected.price ?? 0,
+            _priceTouched: false,
+            _termsKey: undefined,
+            _terms: null,
+            _auto: undefined,
             tax_code_id: selected.tax_code_id || null,
             tax_rate: 0,
             tax_amount: 0,
@@ -717,6 +753,11 @@ const POListPage = () => {
                                     >
                                         <X size={16} aria-hidden="true" />
                                     </Button>
+                                    {describeTerms(item._terms, formatters.formatCurrency) && (
+                                        <div className="basis-full text-nb-caption text-fg-subtle" data-testid={`supplier-terms-${idx}`}>
+                                            {describeTerms(item._terms, formatters.formatCurrency)}
+                                        </div>
+                                    )}
                                 </div>
                             );
                         })}
