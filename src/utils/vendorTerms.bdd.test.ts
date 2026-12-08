@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { termsForVendor, applyVendorTerms, describeTerms, supplierSkuNote } from './vendorTerms';
+import { termsForVendor, applyVendorTerms, describeTerms, supplierSkuNote, vendorFieldsForPayload } from './vendorTerms';
 
 const rows = [
     { vendor_id: 'v1', vendor_sku: ' SK-1 ', last_price: '12.50', lead_time_days: 7, is_preferred: true },
