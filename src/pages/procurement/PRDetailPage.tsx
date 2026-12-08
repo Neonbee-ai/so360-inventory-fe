@@ -7,7 +7,7 @@ import { rfqService } from '../../services/rfqService';
 import { useActivity, useShellBridge } from '@so360/shell-context';
 import {
     toast, getErrorMessage, useConfirm, DetailPageTemplate, Button, Badge, StatusBadge, SectionCard, DescriptionList,
-    DataTable, EmptyState, Grid, Modal, TextField, FieldGrid,
+    DataTable, Drawer, EmptyState, Grid, Modal, TextField, FieldGrid,
 } from '@so360/design-system';
 import { useInventoryFormatters } from '../../utils/formatters';
 
@@ -455,10 +455,10 @@ const PRDetailPage = () => {
                     autoFocus
                 />
             </Modal>
-            <Modal
-                open={!!editDialog}
+            <Drawer
+                isOpen={!!editDialog}
                 onClose={() => setEditDialog(null)}
-                size="md"
+                size="form"
                 name="pr-edit-dialog"
                 title="Edit requisition"
                 footer={(
@@ -511,7 +511,7 @@ const PRDetailPage = () => {
                         </FieldGrid>
                     ))}
                 </div>
-            </Modal>
+            </Drawer>
             <Modal
                 open={!!returnDialog}
                 onClose={() => setReturnDialog(null)}

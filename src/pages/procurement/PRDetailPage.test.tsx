@@ -205,6 +205,16 @@ describe('PRDetailPage', () => {
       expect(mockGetPRDetail.mock.calls.length).toBeGreaterThanOrEqual(2);
     });
 
+    it('When Edit requisition is pressed / Then the form opens in a right-edge DS Drawer, not a Modal dialog (comb 8.7: more than 4 fields)', async () => {
+      render(<PRDetailPage />);
+      await waitFor(() => screen.getByText('Edit requisition'));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByText('Edit requisition'));
+      const drawer = await screen.findByRole('dialog');
+      expect(drawer.getAttribute('data-comb')).toBe('drawer');
+      expect(drawer).toContainElement(screen.getByLabelText('Required Date'));
+    });
+
     it('When a quantity is zero / Then a warning is shown and nothing is saved', async () => {
       render(<PRDetailPage />);
       await waitFor(() => screen.getByText('Edit requisition'));
