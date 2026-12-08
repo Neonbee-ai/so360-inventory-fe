@@ -252,21 +252,20 @@ describe('PRListPage', () => {
       await openForm();
       await waitFor(() => expect(screen.getByRole('option', { name: 'Operations (OPS)' })).toBeInTheDocument());
       expect(inventoryService.listTeams).toHaveBeenCalledTimes(1);
-      expect(screen.queryByText(/No departments are set up yet/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: /No departments set up/ })).not.toBeInTheDocument();
     });
 
     it('When the org has no departments / Then an accurate empty state with guidance is shown', async () => {
       vi.spyOn(inventoryService, 'listTeams').mockResolvedValue([]);
       await openForm();
-      await waitFor(() => expect(screen.getByText(/No departments are set up yet/)).toBeInTheDocument());
-      expect(screen.getByText(/People Connect > Departments/)).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole('option', { name: /No departments set up.*People Connect > Departments/ })).toBeInTheDocument());
     });
 
     it('When departments fail to load / Then an error with guidance is shown instead of a false empty state', async () => {
       vi.spyOn(inventoryService, 'listTeams').mockRejectedValue(new Error('Request failed (403)'));
       await openForm();
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/could not be loaded/));
-      expect(screen.queryByText(/No departments are set up yet/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: /No departments set up/ })).not.toBeInTheDocument();
     });
 
     it('When nothing optional is filled / Then optional context is omitted rather than sent empty', async () => {
