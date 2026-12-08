@@ -47,6 +47,22 @@ describe('RFQDetailPage (Comb)', () => {
     expect(screen.getByText('Cement bag')).toBeTruthy();
   });
 
+  it('Given an RFQ line with a catalog item, When it loads, Then the catalog name shows over the description', async () => {
+    mockGetRFQ.mockResolvedValue(makeRFQ({
+      rfq_lines: [{ id: 'l1', item_id: 'i1', description: 'free text', item: { name: 'Portland Cement', sku: 'PC-1' }, quantity: 10 }],
+    }));
+    render(<RFQDetailPage />);
+    expect(await screen.findByText('Portland Cement')).toBeTruthy();
+  });
+
+  it('Given an RFQ line with no resolvable item or description, When it loads, Then an explicit fallback shows, not a blank', async () => {
+    mockGetRFQ.mockResolvedValue(makeRFQ({
+      rfq_lines: [{ id: 'l1', item_id: 'abcdef123456', item: null, quantity: 10 }],
+    }));
+    render(<RFQDetailPage />);
+    expect(await screen.findByText('Item unavailable')).toBeTruthy();
+  });
+
   it('Given the RFQ is still loading, When rendered, Then the skeleton slot is shown', () => {
     mockGetRFQ.mockReturnValue(new Promise(() => {}));
     const { container } = render(<RFQDetailPage />);

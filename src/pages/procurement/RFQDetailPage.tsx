@@ -11,6 +11,7 @@ import {
 import { RFQ_STATUS_TONES } from './RFQListPage';
 import RFQInviteVendorsModal, { type InviteResult } from './RFQInviteVendorsModal';
 import RFQInvitationsPanel from './RFQInvitationsPanel';
+import { lineItemLabel } from '../../utils/lineItemLabel';
 import RFQClarificationsPanel from './RFQClarificationsPanel';
 
 /** ICC Incoterms 2020 — the supported trade-term codes. */
@@ -318,7 +319,7 @@ const RFQDetailPage = () => {
                             rows={rfq.rfq_lines || []}
                             rowKey={(l: any) => l.id}
                             columns={[
-                                { key: 'item', header: 'Item', render: (l: any) => l.item?.name || l.description || l.item_id?.slice(0, 8) || 'Item' },
+                                { key: 'item', header: 'Item', render: (l: any) => lineItemLabel({ item_id: l.item_id, description: l.description, items: l.item }).name },
                                 { key: 'qty', header: 'Quantity', align: 'center', render: (l: any) => l.quantity },
                                 { key: 'uom', header: 'UOM', align: 'center', render: (l: any) => l.uom || '—' },
                                 {
