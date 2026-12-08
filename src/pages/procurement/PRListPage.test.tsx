@@ -57,6 +57,7 @@ vi.mock('../../utils/formatters', () => ({
 }));
 
 import PRListPage from './PRListPage';
+import { inventoryService } from '../../services/inventoryService';
 
 const makePR = (overrides: any = {}) => ({
   id: 'pr-1',
@@ -74,6 +75,7 @@ beforeEach(() => {
   mockGetPRs.mockResolvedValue([]);
   mockCreatePR.mockResolvedValue({ id: 'pr-new' });
   mockDeletePR.mockResolvedValue({});
+  vi.spyOn(inventoryService, 'listTeams').mockResolvedValue([{ id: 'dept-1', name: 'Operations', detail: 'OPS' }]);
   vi.spyOn(window, 'confirm').mockReturnValue(true);
   vi.spyOn(toast, 'success').mockReturnValue('toast-id');
   vi.spyOn(toast, 'error').mockReturnValue('toast-id');
@@ -236,6 +238,7 @@ describe('PRListPage', () => {
 
     it('When a department is selected / Then department_id is sent', async () => {
       await openForm();
+      await waitFor(() => expect(screen.getByRole('option', { name: 'Operations (OPS)' })).toBeInTheDocument());
       fireEvent.change(screen.getByTestId('department-selector'), { target: { value: 'dept-1' } });
       fillMandatory();
       fireEvent.submit(document.querySelector('form')!);
@@ -243,6 +246,27 @@ describe('PRListPage', () => {
       await waitFor(() => {
         expect(mockCreatePR).toHaveBeenCalledWith(expect.objectContaining({ department_id: 'dept-1' }));
       });
+    });
+
+    it('When departments exist in People Connect / Then the dropdown lists them (Pulse d0913906)', async () => {
+      await openForm();
+      await waitFor(() => expect(screen.getByRole('option', { name: 'Operations (OPS)' })).toBeInTheDocument());
+      expect(inventoryService.listTeams).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(/No departments are set up yet/)).not.toBeInTheDocument();
+    });
+
+    it('When the org has no departments / Then an accurate empty state with guidance is shown', async () => {
+      vi.spyOn(inventoryService, 'listTeams').mockResolvedValue([]);
+      await openForm();
+      await waitFor(() => expect(screen.getByText(/No departments are set up yet/)).toBeInTheDocument());
+      expect(screen.getByText(/People Connect > Departments/)).toBeInTheDocument();
+    });
+
+    it('When departments fail to load / Then an error with guidance is shown instead of a false empty state', async () => {
+      vi.spyOn(inventoryService, 'listTeams').mockRejectedValue(new Error('Request failed (403)'));
+      await openForm();
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/could not be loaded/));
+      expect(screen.queryByText(/No departments are set up yet/)).not.toBeInTheDocument();
     });
 
     it('When nothing optional is filled / Then optional context is omitted rather than sent empty', async () => {
