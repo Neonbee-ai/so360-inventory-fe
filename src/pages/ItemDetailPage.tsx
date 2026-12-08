@@ -66,6 +66,7 @@ interface EditFormData {
     reorder_level: string;
     is_batch_tracked: boolean;
     is_serial_tracked: boolean;
+    task_mode: 'per_line' | 'per_unit';
     is_active: boolean;
     weight: string;
     weight_unit: string;
@@ -261,6 +262,7 @@ const ItemDetailPage = () => {
                 is_active: editForm.is_active,
                 is_batch_tracked: editForm.is_batch_tracked,
                 is_serial_tracked: editForm.is_serial_tracked,
+                task_mode: editForm.task_mode,
             };
 
             if (editForm.sku.trim()) dto.sku = editForm.sku.trim(); else dto.sku = null;
@@ -380,6 +382,7 @@ const ItemDetailPage = () => {
                     <StockTrackingTab
                         min_stock_threshold={editForm.min_stock_threshold} reorder_level={editForm.reorder_level}
                         is_batch_tracked={editForm.is_batch_tracked} is_serial_tracked={editForm.is_serial_tracked}
+                        task_mode={editForm.task_mode}
                         is_active={editForm.is_active} updateField={updateField}
                         default_warehouse_id={editForm.default_warehouse_id}
                         warehouses={warehouses}
@@ -882,6 +885,10 @@ const ItemDetailPage = () => {
                                                 </div>
                                             </FormSection>
 
+                                            <FormSection title="Project tasks">
+                                                <ReadOnlyField label="Tasks from deal lines" value={item.task_mode === 'per_unit' ? 'One task per unit' : 'One task per line'} />
+                                            </FormSection>
+
                                             <FormSection title="Status">
                                                 <div className="p-4 bg-surface-raised/30 border border-line-strong/50 rounded-lg">
                                                     <StatusPill label={getItemStatusDisplay(item).label} active={getItemStatusDisplay(item).isActive} />
@@ -1105,6 +1112,7 @@ function initEditForm(item: Item): EditFormData {
         reorder_level: item.reorder_level?.toString() || '',
         is_batch_tracked: item.is_batch_tracked,
         is_serial_tracked: item.is_serial_tracked,
+        task_mode: item.task_mode === 'per_unit' ? 'per_unit' : 'per_line',
         is_active: item.is_active,
         weight: item.weight?.toString() || '',
         weight_unit: item.weight_unit || 'kg',

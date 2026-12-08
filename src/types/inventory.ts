@@ -260,6 +260,7 @@ export interface Item {
     is_active: boolean;
     is_batch_tracked: boolean;
     is_serial_tracked: boolean;
+    task_mode?: 'per_line' | 'per_unit';
     min_stock_threshold: number;
     unit_id?: string;
     category_id?: string;
