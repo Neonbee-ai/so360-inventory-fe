@@ -71,10 +71,11 @@ vi.mock('./item-create/tabs/PricingTab', () => ({
   ),
 }));
 let flagOn = true;
+let dealTasksFlag = true;
 const mockWarn = vi.fn();
 vi.mock('@so360/shell-context', () => ({
   useActivity: () => ({ recordActivity: vi.fn().mockResolvedValue(undefined) }),
-  useShellBridge: () => ({ isFeatureEnabled: () => flagOn }),
+  useShellBridge: () => ({ isFeatureEnabled: (k: string) => (k === 'submodule:projects:deal_line_tasks' ? dealTasksFlag : flagOn) }),
 }));
 vi.mock('@so360/design-system', async (orig) => {
   const mod: any = await orig();
@@ -160,6 +161,7 @@ beforeEach(() => {
   mockGetLocations.mockResolvedValue([]);
   mockGetTaxCodes.mockResolvedValue([]);
   flagOn = true;
+  dealTasksFlag = true;
   mockUpdateItem.mockResolvedValue({ id: 'item-1' });
   mockDeleteItem.mockResolvedValue({});
   mockGetItemSalesHistory.mockResolvedValue({
@@ -192,5 +194,14 @@ describe('ItemDetailPage - project task mode (Pulse b1512967)', () => {
     await waitFor(() => screen.getByText('Save Changes'));
     fireEvent.click(screen.getAllByText('Save Changes')[0]);
     await waitFor(() => expect(mockUpdateItem).toHaveBeenCalledWith('item-1', expect.objectContaining({ task_mode: 'per_unit' })));
+  });
+  it('Given the deal_line_tasks flag is off / When the stock tab is viewed / Then the Project tasks section is hidden', async () => {
+    dealTasksFlag = false;
+    render(<ItemDetailPage />);
+    await waitFor(() => screen.getByText('Edit'));
+    fireEvent.click(screen.getAllByText('Stock')[0]);
+    await screen.findByText('Stock Thresholds');
+    expect(screen.queryByText('Project tasks')).not.toBeInTheDocument();
+    expect(screen.queryByText('One task per line')).not.toBeInTheDocument();
   });
 });
