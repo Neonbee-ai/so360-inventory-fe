@@ -242,7 +242,7 @@ describe('PRDetailPage', () => {
     });
 
     it('When the status is approved / Then there is no Edit button', async () => {
-      mockGetPRDetail.mockResolvedValue(makePR({ status: 'approved' }));
+      mockGetPRDetail.mockResolvedValue(makePR({ status: 'approved', pr_lines: [makePRLine()] }));
       render(<PRDetailPage />);
       await waitFor(() => expect(screen.getByText('Stapler')).toBeInTheDocument());
       expect(screen.queryByText('Edit requisition')).not.toBeInTheDocument();

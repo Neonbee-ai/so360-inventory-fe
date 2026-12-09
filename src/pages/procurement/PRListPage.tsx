@@ -135,8 +135,7 @@ const PRListPage = () => {
     // a hard-coded localhost URL, so on every deployed host it silently showed
     // "No departments available"; resolve them through the service origin instead.
     useEffect(() => {
-        if (!showForm) { if (deptState === 'error') setDeptState('idle'); return; }
-        if (deptState !== 'idle') return;
+        if (!showForm) return;
         let cancelled = false;
         setDeptState('loading');
         Promise.resolve()
@@ -152,7 +151,7 @@ const PRListPage = () => {
                 setDeptState('error');
             });
         return () => { cancelled = true; };
-    }, [showForm, deptState]);
+    }, [showForm]);
 
     const fetchData = async () => {
         try {

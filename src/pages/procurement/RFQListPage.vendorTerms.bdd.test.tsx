@@ -36,6 +36,9 @@ vi.mock('../../utils/formatters', () => ({
 
 import RFQListPage from './RFQListPage';
 import { inventoryService } from '../../services/inventoryService';
+import { rfqService } from '../../services/rfqService';
+import { procurementService } from '../../services/procurementService';
+import { vendorService } from '../../services/vendorService';
 
 const LINK = { vendor_id: 'v1', vendor_sku: 'ACME-77', last_price: 12.5, lead_time_days: 7 };
 
@@ -50,7 +53,13 @@ const pickItem = () => {
   fireEvent.click(screen.getByText('Pick item'));
 };
 
-beforeEach(() => vi.restoreAllMocks());
+beforeEach(() => {
+  vi.restoreAllMocks();
+  // restoreAllMocks also clears vi.fn() implementations from the vi.mock factories; re-arm them.
+  vi.mocked(rfqService.getRFQs).mockResolvedValue([]);
+  vi.mocked(procurementService.getPRs).mockResolvedValue([]);
+  vi.mocked(vendorService.getVendors).mockResolvedValue([{ id: 'v1', name: 'Acme' }, { id: 'v2', name: 'Zenith' }] as any);
+});
 
 describe('RFQ line picker prefills supplier terms (Pulse e42a8604)', () => {
   it('Given exactly one vendor is invited / When an item that vendor supplies is picked / Then the target price is prefilled and terms are shown', async () => {
