@@ -1,3 +1,4 @@
+import { lineItemLabel } from '../../utils/lineItemLabel';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { RecordNotFound, NOT_FOUND_ERROR, isNotFoundError } from '../../components/RecordNotFound';
@@ -32,7 +33,7 @@ interface POLine {
     tax_code_id?: string;
     tax_rate?: number;
     tax_amount?: number;
-    items?: { name: string; sku: string };
+    items?: { name: string; sku: string } | null;
 }
 
 interface PO {
@@ -325,12 +326,16 @@ const PODetailPage = () => {
     const columns = [
         {
             key: 'item', header: 'Item',
-            render: (line: POLine) => (
-                <>
-                    <span className="font-medium">{line.items?.name || line.description}</span>
-                    {line.items?.sku && <span className="block text-xs text-fg-subtle font-mono">{line.items.sku}</span>}
-                </>
-            ),
+            render: (line: POLine) => {
+                const label = lineItemLabel(line);
+                return (
+                    <>
+                        <span className={label.unresolved ? 'text-fg-muted italic' : 'font-medium'}>{label.name}</span>
+                        {label.sku && <span className="block text-xs text-fg-subtle font-mono">{label.sku}</span>}
+                        {label.unresolved && label.ref && <span className="block text-xs text-fg-subtle font-mono">Ref {label.ref}</span>}
+                    </>
+                );
+            },
         },
         { key: 'ordered', header: 'Ordered', align: 'center' as const, render: (line: POLine) => line.quantity },
         {
