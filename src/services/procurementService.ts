@@ -42,7 +42,7 @@ class ProcurementService {
             const msg = Array.isArray(rawMsg) ? rawMsg.join(', ') : (rawMsg || 'API Request failed');
             // Carry the HTTP status so callers can distinguish an expected 403
             // (missing permission) from a genuine server/network failure.
-            throw Object.assign(new Error(msg), { status: response.status });
+            throw Object.assign(new Error(msg), { status: response.status, fieldErrors: errorBody.field_errors ?? undefined });
         }
 
         return response.json();
@@ -165,6 +165,11 @@ class ProcurementService {
     // PR submit / return for clarification
     async submitPR(id: string) {
         return this.request(`/pr/${id}/submit`, { method: 'PATCH' });
+    }
+
+    /** Edit a draft or returned requisition (header + existing line quantity/price). */
+    async updatePR(id: string, dto: Record<string, any>) {
+        return this.request(`/pr/${id}`, { method: 'PATCH', body: JSON.stringify(dto) });
     }
 
     async returnPR(id: string, reason: string) {

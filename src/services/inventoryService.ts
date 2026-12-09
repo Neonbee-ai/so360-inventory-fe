@@ -239,6 +239,13 @@ class InventoryService {
         return this.getAllItems();
     }
 
+    /** Vendors that supply an item with supplier SKU / last price / lead time (needs suppliers.read + vendor_products flag). */
+    async listItemVendors(itemId: string): Promise<any[]> {
+        const res = await this.request(`/items/${encodeURIComponent(itemId)}/vendors`);
+        const list = Array.isArray(res) ? res : res?.data;
+        return Array.isArray(list) ? list : [];
+    }
+
     async getItem(id: string) {
         return this.request(`/items/detail/${id}`);
     }

@@ -11,6 +11,7 @@ import {
 import { RFQ_STATUS_TONES } from './RFQListPage';
 import RFQInviteVendorsModal, { type InviteResult } from './RFQInviteVendorsModal';
 import RFQInvitationsPanel from './RFQInvitationsPanel';
+import { lineItemLabel } from '../../utils/lineItemLabel';
 import RFQClarificationsPanel from './RFQClarificationsPanel';
 
 /** ICC Incoterms 2020 — the supported trade-term codes. */
@@ -318,9 +319,20 @@ const RFQDetailPage = () => {
                             rows={rfq.rfq_lines || []}
                             rowKey={(l: any) => l.id}
                             columns={[
-                                { key: 'item', header: 'Item', render: (l: any) => l.item?.name || l.description || l.item_id?.slice(0, 8) || 'Item' },
+                                { key: 'item', header: 'Item', render: (l: any) => {
+                                    const label = lineItemLabel({ item_id: l.item_id, description: l.description, items: l.item });
+                                    return (
+                                        <>
+                                            {label.name}
+                                            {label.unresolved && label.ref && <span className="block text-xs text-fg-subtle font-mono">Ref {label.ref}</span>}
+                                        </>
+                                    );
+                                } },
                                 { key: 'qty', header: 'Quantity', align: 'center', render: (l: any) => l.quantity },
                                 { key: 'uom', header: 'UOM', align: 'center', render: (l: any) => l.uom || '—' },
+                                // Pulse e42a8604: supplier SKU and lead time saved with the line (shown only when any line has them).
+                                ...((rfq.rfq_lines || []).some((l: any) => l.supplier_sku) ? [{ key: 'supplier_sku', header: 'Supplier SKU', render: (l: any) => (l.supplier_sku ? <span className="font-mono text-xs">{l.supplier_sku}</span> : '—') }] : []),
+                                ...((rfq.rfq_lines || []).some((l: any) => l.lead_time_days != null) ? [{ key: 'lead_time', header: 'Lead time', align: 'center' as const, render: (l: any) => (l.lead_time_days != null ? `${l.lead_time_days} d` : '—') }] : []),
                                 {
                                     key: 'target', header: 'Target Price', align: 'right',
                                     render: (l: any) => (l.target_unit_price != null ? formatters.formatCurrency(l.target_unit_price) : '—'),
