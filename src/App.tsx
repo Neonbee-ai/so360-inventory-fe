@@ -10,6 +10,9 @@ const StockLocationsPage = lazy(() => import('./pages/StockLocationsPage'));
 const WarehouseDetailPage = lazy(() => import('./pages/WarehouseDetailPage'));
 const StockOverviewPage = lazy(() => import('./pages/StockOverviewPage'));
 const StockMovementRegisterPage = lazy(() => import('./pages/StockMovementRegisterPage'));
+const TransferListPage = lazy(() => import('./pages/transfers/TransferListPage'));
+const TransferDetailPage = lazy(() => import('./pages/transfers/TransferDetailPage'));
+const TransferFormPage = lazy(() => import('./pages/transfers/TransferFormPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const ProductTypeSettingsPage = lazy(() => import('./pages/settings/ProductTypeSettingsPage'));
 const PRListPage = lazy(() => import('./pages/procurement/PRListPage'));
@@ -113,6 +116,16 @@ const FeatureGate = ({ flagKey, children }: { flagKey: string; children: React.R
             {children}
         </FeatureRoute>
     );
+};
+
+// Two-step transfers: render only when the in-transit flag is enabled and the user may view stock;
+// otherwise the caller's fallback (the legacy movements redirect) keeps today's behaviour.
+const TransitRoute = ({ fallback, children }: { fallback: React.ReactNode; children: React.ReactNode }) => {
+    const shell = useShellBridge();
+    const state = (shell as any)?.getFeatureState ? (shell as any).getFeatureState('submodule:inventory:transfer_in_transit') : 'hidden';
+    if (shell?.effectiveFlagsLoaded === false) return null;
+    if (state !== 'enabled') return <>{fallback}</>;
+    return <PermissionGuard permission="stock.view">{children}</PermissionGuard>;
 };
 
 // Guards a route on the signed-in user's ROLE PERMISSIONS — the page-level
@@ -234,7 +247,10 @@ const App = () => {
                 {/* Legacy paths kept as redirects — notification actionUrls and
                     bookmarks still point at /adjustments and /transfers. */}
                 <Route path="adjustments" element={<Navigate to="../movements?type=adjustment" replace />} />
-                <Route path="transfers" element={<Navigate to="../movements?type=transfer" replace />} />
+                {/* Two-step transfers (flag submodule:inventory:transfer_in_transit). Flag off: legacy redirect. */}
+                <Route path="transfers" element={<TransitRoute fallback={<Navigate to="../movements?type=transfer" replace />}><TransferListPage /></TransitRoute>} />
+                <Route path="transfers/new" element={<TransitRoute fallback={<Navigate to="../movements?type=transfer" replace />}><PermissionGuard permission="stock.transfer"><TransferFormPage /></PermissionGuard></TransitRoute>} />
+                <Route path="transfers/:id" element={<TransitRoute fallback={<Navigate to="../movements?type=transfer" replace />}><TransferDetailPage /></TransitRoute>} />
                 <Route path="settings" element={<PermissionGuard permission={['items.update', 'warehouses.update']}><SettingsPage /></PermissionGuard>} />
                 <Route path="settings/coverage" element={<PermissionGuard permission="items.update"><FeatureGate flagKey="submodule:inventory:demand_coverage"><CoverageSettingsPage /></FeatureGate></PermissionGuard>} />
                 <Route path="settings/evaluation" element={<PermissionGuard permission="items.update"><FeatureGate flagKey="submodule:inventory:sourcing_evaluation"><EvaluationSettingsPage /></FeatureGate></PermissionGuard>} />
