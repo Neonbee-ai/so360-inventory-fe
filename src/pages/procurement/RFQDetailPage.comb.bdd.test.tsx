@@ -99,3 +99,20 @@ describe('RFQDetailPage (Comb)', () => {
     expect(mockRecord.mock.calls[0][1].vendor_id).toBe('v1');
   });
 });
+
+describe('RFQDetailPage line vendor fields (Pulse e42a8604)', () => {
+  it('Given RFQ lines saved with a supplier SKU and lead time, When it loads, Then both show in the lines table', async () => {
+    mockGetRFQ.mockResolvedValue(makeRFQ({
+      rfq_lines: [{ id: 'l1', description: 'Cement bag', quantity: 10, uom: 'bag', supplier_sku: 'SUP-9', lead_time_days: 4 }],
+    }));
+    render(<RFQDetailPage />);
+    expect(await screen.findByText('SUP-9')).toBeTruthy();
+    expect(screen.getByText('4 d')).toBeTruthy();
+  });
+
+  it('Given RFQ lines without vendor fields, When it loads, Then the extra columns are not shown', async () => {
+    render(<RFQDetailPage />);
+    await screen.findByText('Cement bag');
+    expect(screen.queryByText('Supplier SKU')).toBeNull();
+  });
+});
