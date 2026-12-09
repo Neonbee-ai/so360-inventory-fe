@@ -7,7 +7,7 @@ import { rfqService } from '../../services/rfqService';
 import { useActivity, useShellBridge } from '@so360/shell-context';
 import {
     toast, getErrorMessage, useConfirm, DetailPageTemplate, Button, Badge, StatusBadge, SectionCard, DescriptionList,
-    DataTable, Drawer, EmptyState, Grid, Modal, TextField, FieldGrid,
+    DataTable, Drawer, EmptyState, Grid, Modal, TextField, FieldGrid, Banner,
 } from '@so360/design-system';
 import { useInventoryFormatters } from '../../utils/formatters';
 
@@ -97,6 +97,12 @@ const SOURCE_ROUTES: Record<string, { label: string; flag: string; path: (id: st
     inventory: { label: 'Reorder signal', flag: 'module:inventory', path: () => '/inventory/items' },
 };
 
+/** Backend demand-validation shape: header keyed by field, lines by index. */
+interface PRFieldErrors {
+    header?: Record<string, string>;
+    lines?: Array<Record<string, string> | null>;
+}
+
 interface EditDraft {
     required_date: string;
     description: string;
@@ -123,6 +129,9 @@ const PRDetailPage = () => {
     const [returnDialog, setReturnDialog] = useState<{ reason: string } | null>(null);
     const [editDialog, setEditDialog] = useState<EditDraft | null>(null);
     const [isSaving, setIsSaving] = useState(false);
+    const [fieldErrors, setFieldErrors] = useState<PRFieldErrors | null>(null);
+    // Pulse 9f97a34c: editing needs purchase_orders.update (backend PATCH /pr/:id).
+    const canEdit = shell?.permissionsLoaded === true && (shell?.hasPermission?.('purchase_orders.update') ?? false);
     const flagOn = (flag: string) => { try { return shell?.isFeatureEnabled?.(flag) === true; } catch { return false; } };
     const rfqEnabled = (() => { try { return shell?.isFeatureEnabled?.(RFQ_FLAG) === true; } catch { return false; } })();
 
@@ -260,12 +269,18 @@ const PRDetailPage = () => {
             await fetchPR();
         } catch (err: any) {
             toast.error(getErrorMessage(err, 'Failed to submit the requisition'));
+            // Show the backend's per-field reasons on the fields themselves.
+            if (err?.fieldErrors && canEdit) {
+                openEdit();
+                setFieldErrors(err.fieldErrors);
+            }
             setIsLoading(false);
         }
     };
 
     const openEdit = () => {
         if (!pr) return;
+        setFieldErrors(null);
         setEditDialog({
             required_date: pr.required_date ? String(pr.required_date).slice(0, 10) : '',
             description: pr.description || '',
@@ -299,9 +314,11 @@ const PRDetailPage = () => {
                 })),
             });
             setEditDialog(null);
+            setFieldErrors(null);
             toast.success('Requisition updated');
             await fetchPR();
         } catch (err: any) {
+            setFieldErrors(err?.fieldErrors ?? null);
             toast.error(getErrorMessage(err, 'Failed to update the requisition'));
         } finally {
             setIsSaving(false);
@@ -400,6 +417,12 @@ const PRDetailPage = () => {
     ].filter(Boolean) as { label: string; value: React.ReactNode }[];
 
 
+    // Header errors for fields that are not editable in this drawer (e.g. cost allocation) still need to be seen.
+    const SHOWN_HEADER_FIELDS = ['required_date', 'description', 'justification'];
+    const otherHeaderErrors = Object.entries(fieldErrors?.header ?? {})
+        .filter(([k]) => !SHOWN_HEADER_FIELDS.includes(k))
+        .map(([, m]) => String(m));
+
     const primaryAction = canConvert ? (
         <Button onClick={handleCreatePO} disabled={isLoadingConversion}>
             <ShoppingCart size={16} /> {isLoadingConversion ? 'Preparing...' : 'Create PO from this PR'}
@@ -414,7 +437,7 @@ const PRDetailPage = () => {
         secondaryList.push(<Button key="close" variant="secondary" onClick={handleClosePR} disabled={isLoading}>Close PR</Button>);
     }
     if (['draft', 'returned'].includes(pr.status)) {
-        secondaryList.push(<Button key="edit" variant="secondary" onClick={openEdit} disabled={isLoading}>Edit requisition</Button>);
+        if (canEdit) secondaryList.push(<Button key="edit" variant="secondary" onClick={openEdit} disabled={isLoading}>Edit requisition</Button>);
         secondaryList.push(<Button key="submit" variant="secondary" onClick={handleSubmitPR} disabled={isLoading}>Submit for approval</Button>);
     }
     if (pr.status === 'pending_approval' && flagOn(RETURN_FLAG)) {
@@ -457,23 +480,29 @@ const PRDetailPage = () => {
             </Modal>
             <Drawer
                 isOpen={!!editDialog}
-                onClose={() => setEditDialog(null)}
+                onClose={() => { setEditDialog(null); setFieldErrors(null); }}
                 size="form"
                 name="pr-edit-dialog"
                 title="Edit requisition"
                 footer={(
                     <>
-                        <Button variant="secondary" onClick={() => setEditDialog(null)}>Cancel</Button>
+                        <Button variant="secondary" onClick={() => { setEditDialog(null); setFieldErrors(null); }}>Cancel</Button>
                         <Button onClick={saveEdit} disabled={isSaving}>{isSaving ? 'Saving...' : 'Save changes'}</Button>
                     </>
                 )}
             >
                 <div className="space-y-nb-3">
+                    {otherHeaderErrors.length > 0 && (
+                        <Banner variant="warning" title="Fix before submitting" data-testid="pr-edit-other-errors">
+                            {otherHeaderErrors.join('; ')}
+                        </Banner>
+                    )}
                     <FieldGrid columns={2}>
                         <TextField
                             name="pr-edit-required-date"
                             label="Required Date"
                             type="date"
+                            error={fieldErrors?.header?.required_date}
                             value={editDialog?.required_date ?? ''}
                             onChange={(e: any) => setEditDialog((d) => (d ? { ...d, required_date: e.target.value } : d))}
                         />
@@ -481,6 +510,7 @@ const PRDetailPage = () => {
                             name="pr-edit-description"
                             label="Description"
                             type="text"
+                            error={fieldErrors?.header?.description}
                             value={editDialog?.description ?? ''}
                             onChange={(e: any) => setEditDialog((d) => (d ? { ...d, description: e.target.value } : d))}
                         />
@@ -489,6 +519,7 @@ const PRDetailPage = () => {
                         name="pr-edit-justification"
                         label="Justification"
                         type="text"
+                        error={fieldErrors?.header?.justification}
                         value={editDialog?.justification ?? ''}
                         onChange={(e: any) => setEditDialog((d) => (d ? { ...d, justification: e.target.value } : d))}
                     />
@@ -498,6 +529,7 @@ const PRDetailPage = () => {
                                 name={`pr-edit-qty-${i}`}
                                 label={`${l.label} - Quantity`}
                                 type="number"
+                                error={fieldErrors?.lines?.[i]?.quantity}
                                 value={l.quantity}
                                 onChange={(e: any) => setEditDialog((d) => (d ? { ...d, lines: d.lines.map((x) => (x.id === l.id ? { ...x, quantity: e.target.value } : x)) } : d))}
                             />
@@ -505,6 +537,7 @@ const PRDetailPage = () => {
                                 name={`pr-edit-price-${i}`}
                                 label={`${l.label} - Est. Price`}
                                 type="number"
+                                error={fieldErrors?.lines?.[i]?.estimated_unit_price}
                                 value={l.price}
                                 onChange={(e: any) => setEditDialog((d) => (d ? { ...d, lines: d.lines.map((x) => (x.id === l.id ? { ...x, price: e.target.value } : x)) } : d))}
                             />

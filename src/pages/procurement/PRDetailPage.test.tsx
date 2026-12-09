@@ -47,6 +47,19 @@ vi.mock('../../utils/formatters', () => ({
   useInventoryCurrencySymbol: () => '$',
 }));
 
+const denied = new Set<string>();
+vi.mock('@so360/shell-context', async (orig) => {
+  const actual: any = await orig();
+  return {
+    ...actual,
+    useShellBridge: () => ({
+      ...actual.useShellBridge(),
+      permissionsLoaded: true,
+      hasPermission: (p: string) => !denied.has(p),
+    }),
+  };
+});
+
 import PRDetailPage from './PRDetailPage';
 
 const makePR = (overrides: any = {}) => ({
@@ -74,6 +87,7 @@ const makePRLine = (overrides: any = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  denied.clear();
   mockGetPRDetail.mockResolvedValue(makePR());
   mockApprovePR.mockResolvedValue({});
   mockGetConversionPayload.mockResolvedValue({ is_fully_converted: false });
@@ -240,6 +254,50 @@ describe('PRDetailPage', () => {
       await waitFor(() => screen.getByText('Submit for approval'));
       fireEvent.click(screen.getByText('Submit for approval'));
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Requisition failed validation: Required date cannot be in the past'));
+    });
+
+    it('Given the user lacks purchase_orders.update / When a returned requisition opens / Then Edit requisition is hidden but Submit stays', async () => {
+      denied.add('purchase_orders.update');
+      render(<PRDetailPage />);
+      await waitFor(() => screen.getByText('Submit for approval'));
+      expect(screen.queryByText('Edit requisition')).not.toBeInTheDocument();
+    });
+
+    it('Given the user has purchase_orders.update / When a returned requisition opens / Then Edit requisition is shown', async () => {
+      render(<PRDetailPage />);
+      await waitFor(() => expect(screen.getByText('Edit requisition')).toBeInTheDocument());
+    });
+
+    it('When resubmission is rejected with field_errors / Then the Drawer opens with each reason on its own field', async () => {
+      mockSubmitPR.mockRejectedValue(Object.assign(new Error('Requisition failed validation'), {
+        fieldErrors: {
+          header: { required_date: 'Required date cannot be in the past', cost_allocation: 'A cost allocation is required' },
+          lines: [{ quantity: 'Quantity must be greater than 0' }],
+        },
+      }));
+      render(<PRDetailPage />);
+      await waitFor(() => screen.getByText('Submit for approval'));
+      fireEvent.click(screen.getByText('Submit for approval'));
+      const drawer = await screen.findByRole('dialog');
+      expect(drawer.getAttribute('data-comb')).toBe('drawer');
+      expect(await screen.findByText('Required date cannot be in the past')).toBeInTheDocument();
+      expect(screen.getByText('Quantity must be greater than 0')).toBeInTheDocument();
+      expect(screen.getByLabelText('Required Date').getAttribute('aria-invalid')).toBe('true');
+      expect(screen.getByLabelText('Stapler - Quantity').getAttribute('aria-invalid')).toBe('true');
+      expect(screen.getByTestId('pr-edit-other-errors').textContent).toContain('A cost allocation is required');
+      expect(toast.error).toHaveBeenCalled();
+    });
+
+    it('When saving the Drawer is rejected with field_errors / Then they show on the fields and clear on reopen', async () => {
+      mockUpdatePR.mockRejectedValue(Object.assign(new Error('bad'), { fieldErrors: { header: { required_date: 'Required date cannot be in the past' } } }));
+      render(<PRDetailPage />);
+      await waitFor(() => screen.getByText('Edit requisition'));
+      fireEvent.click(screen.getByText('Edit requisition'));
+      fireEvent.click(screen.getByText('Save changes'));
+      expect(await screen.findByText('Required date cannot be in the past')).toBeInTheDocument();
+      fireEvent.click(screen.getByText('Cancel'));
+      fireEvent.click(screen.getByText('Edit requisition'));
+      expect(screen.queryByText('Required date cannot be in the past')).not.toBeInTheDocument();
     });
 
     it('When resubmission succeeds / Then the same requisition is submitted and reloaded', async () => {

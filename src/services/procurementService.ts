@@ -42,7 +42,7 @@ class ProcurementService {
             const msg = Array.isArray(rawMsg) ? rawMsg.join(', ') : (rawMsg || 'API Request failed');
             // Carry the HTTP status so callers can distinguish an expected 403
             // (missing permission) from a genuine server/network failure.
-            throw Object.assign(new Error(msg), { status: response.status });
+            throw Object.assign(new Error(msg), { status: response.status, fieldErrors: errorBody.field_errors ?? undefined });
         }
 
         return response.json();
