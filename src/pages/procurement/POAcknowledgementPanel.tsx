@@ -16,7 +16,7 @@ interface Props {
     poId: string;
     poVersion: number;
     status: string;
-    lines: Array<{ id: string; description?: string; items?: { name: string } }>;
+    lines: Array<{ id: string; description?: string; items?: { name: string } | null }>;
     onChanged: () => void;
 }
 
