@@ -38,6 +38,7 @@ export interface FormData {
     reorder_level: string;
     is_batch_tracked: boolean;
     is_serial_tracked: boolean;
+    task_mode: 'per_line' | 'per_unit';
     is_active: boolean;
     weight: string;
     weight_unit: string;
@@ -76,6 +77,7 @@ export const createFreshItemForm = (): FormData => ({
     reorder_level: '',
     is_batch_tracked: false,
     is_serial_tracked: false,
+    task_mode: 'per_line',
     is_active: true,
     weight: '',
     weight_unit: 'kg',
@@ -403,6 +405,7 @@ const ItemCreatePage = () => {
                 is_active: form.is_active,
                 is_batch_tracked: form.is_batch_tracked,
                 is_serial_tracked: form.is_serial_tracked,
+                task_mode: form.task_mode,
             };
 
             dto.sku = form.sku.trim();
@@ -543,6 +546,7 @@ const ItemCreatePage = () => {
                         reorder_level={form.reorder_level}
                         is_batch_tracked={form.is_batch_tracked}
                         is_serial_tracked={form.is_serial_tracked}
+                        task_mode={form.task_mode}
                         is_active={form.is_active}
                         updateField={updateField}
                         default_warehouse_id={form.default_warehouse_id}
