@@ -1,9 +1,12 @@
 import React from 'react';
-import { Select, TextField, FieldGrid, Checkbox } from '@so360/design-system';
+import { Select, TextField, FieldGrid, Checkbox, RadioGroup } from '@so360/design-system';
 import { useShellBridge } from '@so360/shell-context';
 import FormSection from '../components/FormSection';
 
 export const ECOMMERCE_CONTROLS_FLAG = 'submodule:inventory:ecommerce_controls';
+export const DEAL_LINE_TASKS_FLAG = 'submodule:projects:deal_line_tasks';
+
+export type TaskMode = 'per_line' | 'per_unit';
 
 interface Warehouse {
     id: string;
@@ -22,16 +25,19 @@ interface StockTrackingTabProps {
     is_online_visible?: boolean;
     available_on_ecommerce?: boolean;
     show_stock?: boolean;
+    task_mode?: TaskMode;
 }
 
 const StockTrackingTab: React.FC<StockTrackingTabProps> = ({
     min_stock_threshold, reorder_level, is_batch_tracked, is_serial_tracked, is_active,
     updateField, default_warehouse_id, warehouses, is_online_visible,
-    available_on_ecommerce = true, show_stock = true,
+    available_on_ecommerce = true, show_stock = true, task_mode = 'per_line',
 }) => {
     const shell: any = useShellBridge();
     let ecommerceControls = false;
     try { ecommerceControls = shell?.isFeatureEnabled?.(ECOMMERCE_CONTROLS_FLAG) === true; } catch { ecommerceControls = false; }
+    let dealLineTasks = false;
+    try { dealLineTasks = shell?.isFeatureEnabled?.(DEAL_LINE_TASKS_FLAG) === true; } catch { dealLineTasks = false; }
     return (
         <div className="space-y-nb-6">
             <FormSection title="Stock Thresholds" description="Set alerts and automatic reorder levels">
@@ -65,6 +71,22 @@ const StockTrackingTab: React.FC<StockTrackingTabProps> = ({
                     <Checkbox name="is_serial_tracked" label="Serial Tracked" description="Track each individual item by unique serial number" checked={is_serial_tracked} onChange={e => updateField('is_serial_tracked', e.target.checked)} />
                 </div>
             </FormSection>
+
+            {dealLineTasks && (
+                <FormSection title="Project tasks" description="One task per line creates a single task for the whole quantity. One task per unit creates a task for each unit (up to 50; larger quantities fall back to one task per line).">
+                    <RadioGroup
+                        name="task_mode"
+                        label="Project tasks"
+                        orientation="horizontal"
+                        value={task_mode}
+                        options={[
+                            { value: 'per_line', label: 'One task per line' },
+                            { value: 'per_unit', label: 'One task per unit' },
+                        ]}
+                        onChange={v => updateField('task_mode', v)}
+                    />
+                </FormSection>
+            )}
 
             {/* Default Warehouse */}
             {warehouses && warehouses.length > 0 && (

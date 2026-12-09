@@ -47,6 +47,36 @@ describe('RFQDetailPage (Comb)', () => {
     expect(screen.getByText('Cement bag')).toBeTruthy();
   });
 
+  it('Given an RFQ line with a catalog item, When it loads, Then the catalog name shows over the description', async () => {
+    mockGetRFQ.mockResolvedValue(makeRFQ({
+      rfq_lines: [{ id: 'l1', item_id: 'i1', description: 'free text', item: { name: 'Portland Cement', sku: 'PC-1' }, quantity: 10 }],
+    }));
+    render(<RFQDetailPage />);
+    expect(await screen.findByText('Portland Cement')).toBeTruthy();
+  });
+
+  it('Given an RFQ line with no resolvable item or description, When it loads, Then an explicit fallback shows, not a blank', async () => {
+    mockGetRFQ.mockResolvedValue(makeRFQ({
+      rfq_lines: [{ id: 'l1', item_id: 'abcdef123456', item: null, quantity: 10 }],
+    }));
+    render(<RFQDetailPage />);
+    expect(await screen.findByText('Item unavailable')).toBeTruthy();
+  });
+
+  it('Given an unresolved RFQ line with an item id, When it loads, Then the short Ref id shows beside the fallback', async () => {
+    mockGetRFQ.mockResolvedValue(makeRFQ({
+      rfq_lines: [{ id: 'l1', item_id: 'abcdef123456', item: null, quantity: 10 }],
+    }));
+    render(<RFQDetailPage />);
+    expect(await screen.findByText('Ref abcdef12')).toBeTruthy();
+  });
+
+  it('Given a resolved RFQ line, When it loads, Then no Ref id shows', async () => {
+    render(<RFQDetailPage />);
+    await screen.findByText('Cement bag');
+    expect(screen.queryByText(/^Ref /)).toBeNull();
+  });
+
   it('Given the RFQ is still loading, When rendered, Then the skeleton slot is shown', () => {
     mockGetRFQ.mockReturnValue(new Promise(() => {}));
     const { container } = render(<RFQDetailPage />);
@@ -97,5 +127,22 @@ describe('RFQDetailPage (Comb)', () => {
     fireEvent.submit(document.querySelector('form') as HTMLFormElement);
     await waitFor(() => expect(mockRecord).toHaveBeenCalled());
     expect(mockRecord.mock.calls[0][1].vendor_id).toBe('v1');
+  });
+});
+
+describe('RFQDetailPage line vendor fields (Pulse e42a8604)', () => {
+  it('Given RFQ lines saved with a supplier SKU and lead time, When it loads, Then both show in the lines table', async () => {
+    mockGetRFQ.mockResolvedValue(makeRFQ({
+      rfq_lines: [{ id: 'l1', description: 'Cement bag', quantity: 10, uom: 'bag', supplier_sku: 'SUP-9', lead_time_days: 4 }],
+    }));
+    render(<RFQDetailPage />);
+    expect(await screen.findByText('SUP-9')).toBeTruthy();
+    expect(screen.getByText('4 d')).toBeTruthy();
+  });
+
+  it('Given RFQ lines without vendor fields, When it loads, Then the extra columns are not shown', async () => {
+    render(<RFQDetailPage />);
+    await screen.findByText('Cement bag');
+    expect(screen.queryByText('Supplier SKU')).toBeNull();
   });
 });

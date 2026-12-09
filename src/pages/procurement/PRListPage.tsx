@@ -7,7 +7,7 @@ import { useActivity, useShellBridge } from '@so360/shell-context';
 import { useInventoryFormatters } from '../../utils/formatters';
 import { Plus } from 'lucide-react';
 import {
-    FeatureGate, toast, getErrorMessage, DepartmentSelector, useConfirm,
+    FeatureGate, toast, getErrorMessage, useConfirm,
     ListPageTemplate, Button, DataTable, KpiCard, EmptyState, Alert, Badge, StatusBadge,
     Modal, TextField, Select, Textarea, FieldGrid, Grid,
 } from '@so360/design-system';
@@ -105,6 +105,8 @@ const PRListPage = () => {
     const [warehouses, setWarehouses] = useState<any[]>([]);
     const [projects, setProjects] = useState<any[]>([]);
     const [workOrders, setWorkOrders] = useState<any[]>([]);
+    const [departments, setDepartments] = useState<{ id: string; name: string; detail?: string }[]>([]);
+    const [deptState, setDeptState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
 
     useEffect(() => {
         fetchData();
@@ -126,6 +128,28 @@ const PRListPage = () => {
             setProjects(Array.isArray(prj) ? prj : []);
             setWorkOrders(Array.isArray(wo) ? wo : []);
         });
+        return () => { cancelled = true; };
+    }, [showForm]);
+
+    // Departments are People Connect data. The shared DepartmentSelector fetched
+    // a hard-coded localhost URL, so on every deployed host it silently showed
+    // "No departments available"; resolve them through the service origin instead.
+    useEffect(() => {
+        if (!showForm) return;
+        let cancelled = false;
+        setDeptState('loading');
+        Promise.resolve()
+            .then(() => inventoryService.listTeams())
+            .then((list) => {
+                if (cancelled) return;
+                setDepartments(Array.isArray(list) ? list : []);
+                setDeptState('ready');
+            })
+            .catch(() => {
+                if (cancelled) return;
+                setDepartments([]);
+                setDeptState('error');
+            });
         return () => { cancelled = true; };
     }, [showForm]);
 
@@ -370,16 +394,19 @@ const PRListPage = () => {
                     </div>
 
                     <FieldGrid columns={2}>
-                        <div className="space-y-nb-1">
-                            <div className="text-nb-label font-medium text-fg-muted">Department</div>
-                            <DepartmentSelector
-                                value={formData.department_id || undefined}
-                                orgId={inventoryService.getOrgId() || ''}
-                                placeholder="Select department"
-                                allowClear
-                                onChange={(departmentId: string | null) => setFormData(prev => ({ ...prev, department_id: departmentId || '' }))}
-                            />
-                        </div>
+                        <Select
+                            label="Department"
+                            name="department_id"
+                            data-testid="department-selector"
+                            value={formData.department_id}
+                            disabled={deptState === 'loading'}
+                            onChange={(e: any) => setFormData(prev => ({ ...prev, department_id: (e?.target ? e.target.value : e) || '' }))}
+                            options={[
+                                { value: '', label: deptState === 'loading' ? 'Loading departments...' : deptState === 'ready' && departments.length === 0 ? 'No departments set up - add them in People Connect > Departments' : 'Not specified' },
+                                ...departments.map(d => ({ value: d.id, label: d.detail ? `${d.name} (${d.detail})` : d.name })),
+                            ]}
+                            error={deptState === 'error' ? 'Departments could not be loaded. Check that you have access to People Connect departments, then reopen this form.' : undefined}
+                        />
                         <Select
                             label="Deliver To Warehouse"
                             name="warehouse_id"

@@ -58,7 +58,7 @@ export const Drawer = ({ isOpen, onClose, title, subtitle, footer, toolbar, chil
     return () => document.removeEventListener('keydown', h);
   }, [isOpen, onClose]);
   return isOpen
-    ? React.createElement('aside', { role: 'dialog', 'aria-label': typeof title === 'string' ? title : undefined, 'data-testid': testId ?? (name ? `drawer-${name}` : undefined) },
+    ? React.createElement('aside', { role: 'dialog', 'data-comb': 'drawer', 'aria-label': typeof title === 'string' ? title : undefined, 'data-testid': testId ?? (name ? `drawer-${name}` : undefined) },
         React.createElement('h2', null, title),
         subtitle ? React.createElement('p', null, subtitle) : null,
         React.createElement('button', { type: 'button', 'aria-label': 'Close', onClick: onClose }, 'x'),
