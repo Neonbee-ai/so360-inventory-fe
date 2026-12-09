@@ -22,7 +22,7 @@ export const diffVersions = (prev: any | null, next: any): Array<{ field: string
 
 interface Props {
     poId: string;
-    lines: Array<{ id: string; description?: string; quantity: number; unit_price: number; received_quantity?: number; items?: { name: string } }>;
+    lines: Array<{ id: string; description?: string; quantity: number; unit_price: number; received_quantity?: number; items?: { name: string } | null }>;
     canAmend: boolean;
     onChanged: () => void;
 }
