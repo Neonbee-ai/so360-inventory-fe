@@ -33,6 +33,8 @@ interface POLine {
     tax_code_id?: string;
     tax_rate?: number;
     tax_amount?: number;
+    supplier_sku?: string | null;
+    lead_time_days?: number | null;
     items?: { name: string; sku: string } | null;
 }
 
@@ -338,6 +340,9 @@ const PODetailPage = () => {
             },
         },
         { key: 'ordered', header: 'Ordered', align: 'center' as const, render: (line: POLine) => line.quantity },
+        // Pulse e42a8604: the supplier SKU and lead time saved from the vendor's catalogue (shown only when any line has them).
+        ...(po.po_lines?.some((l) => l.supplier_sku) ? [{ key: 'supplier_sku', header: 'Supplier SKU', render: (line: POLine) => (line.supplier_sku ? <span className="font-mono text-xs">{line.supplier_sku}</span> : '—') }] : []),
+        ...(po.po_lines?.some((l) => l.lead_time_days != null) ? [{ key: 'lead_time', header: 'Lead time', align: 'center' as const, render: (line: POLine) => (line.lead_time_days != null ? `${line.lead_time_days} d` : '—') }] : []),
         {
             key: 'received', header: 'Received', align: 'center' as const,
             render: (line: POLine) => {

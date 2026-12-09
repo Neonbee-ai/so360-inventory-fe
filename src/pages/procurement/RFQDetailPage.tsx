@@ -330,6 +330,9 @@ const RFQDetailPage = () => {
                                 } },
                                 { key: 'qty', header: 'Quantity', align: 'center', render: (l: any) => l.quantity },
                                 { key: 'uom', header: 'UOM', align: 'center', render: (l: any) => l.uom || '—' },
+                                // Pulse e42a8604: supplier SKU and lead time saved with the line (shown only when any line has them).
+                                ...((rfq.rfq_lines || []).some((l: any) => l.supplier_sku) ? [{ key: 'supplier_sku', header: 'Supplier SKU', render: (l: any) => (l.supplier_sku ? <span className="font-mono text-xs">{l.supplier_sku}</span> : '—') }] : []),
+                                ...((rfq.rfq_lines || []).some((l: any) => l.lead_time_days != null) ? [{ key: 'lead_time', header: 'Lead time', align: 'center' as const, render: (l: any) => (l.lead_time_days != null ? `${l.lead_time_days} d` : '—') }] : []),
                                 {
                                     key: 'target', header: 'Target Price', align: 'right',
                                     render: (l: any) => (l.target_unit_price != null ? formatters.formatCurrency(l.target_unit_price) : '—'),
