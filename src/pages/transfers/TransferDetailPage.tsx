@@ -7,6 +7,10 @@ import {
 import { stockTransferService, type StockTransfer, type TransferLine } from '../../services/stockTransferService';
 import { useInventoryFormatters } from '../../utils/formatters';
 import { TRANSFER_STATUS, newIdempotencyKey } from './transferStatus';
+import {
+    emptyDraft, inTransitBatches, isTracked, receiveDraft, selectionFor, validateLineTracking, type LineTrackingDraft,
+} from './transferTracking';
+import { ShipTrackingSection, TransferTrackingFields, receiveOptionsFor, useShipOptions } from './TransferTrackingFields';
 
 const TransferDetailPage = () => {
     const { id = '' } = useParams();
@@ -20,6 +24,10 @@ const TransferDetailPage = () => {
     const [error, setError] = useState<string | null>(null);
     const [receiveOpen, setReceiveOpen] = useState(false);
     const [receiveQty, setReceiveQty] = useState<Record<string, string>>({});
+    const [receiveTracking, setReceiveTracking] = useState<Record<string, LineTrackingDraft>>({});
+    const [shipOpen, setShipOpen] = useState(false);
+    const [shipTracking, setShipTracking] = useState<Record<string, LineTrackingDraft>>({});
+    const shipPicker = useShipOptions(transfer?.lines, transfer?.from_warehouse_id, shipOpen);
 
     const trail = [{ label: t('transfers', 'Transfers'), to: '/transfers', onClick: () => navigate('/transfers') }];
 
@@ -41,6 +49,7 @@ const TransferDetailPage = () => {
         try {
             setTransfer(await fn());
             setReceiveOpen(false);
+            setShipOpen(false);
         } catch (e: any) {
             setError(e?.message || 'Action failed');
         } finally {
@@ -61,6 +70,12 @@ const TransferDetailPage = () => {
     const st = TRANSFER_STATUS[transfer.status];
 
     const ship = async () => {
+        if (lines.some(isTracked)) {
+            setShipTracking(Object.fromEntries(lines.filter(isTracked).map((l) => [l.id, emptyDraft()])));
+            setError(null);
+            setShipOpen(true);
+            return;
+        }
         if (await confirm({ title: 'Ship transfer', message: `Stock leaves ${transfer.from_warehouse_name ?? 'the source warehouse'} now and is held in transit until received.`, confirmLabel: 'Ship' })) {
             run(() => stockTransferService.ship(transfer.id, newIdempotencyKey()));
         }
@@ -76,8 +91,22 @@ const TransferDetailPage = () => {
             run(() => stockTransferService.cancel(transfer.id, newIdempotencyKey()));
         }
     };
+    const submitShip = () => {
+        const tracked = lines.filter(isTracked);
+        for (const l of tracked) {
+            const message = validateLineTracking(l, l.quantity, shipTracking[l.id] ?? emptyDraft(), shipPicker.options.batches[l.id] ?? []);
+            if (message) { setError(message); return; }
+        }
+        run(() => stockTransferService.ship(
+            transfer.id,
+            newIdempotencyKey(),
+            tracked.map((l) => ({ line_id: l.id, ...selectionFor(l, shipTracking[l.id] ?? emptyDraft()) })),
+        ));
+    };
     const openReceive = () => {
         setReceiveQty(Object.fromEntries(lines.map((l) => [l.id, String(l.quantity_in_transit)])));
+        setReceiveTracking(Object.fromEntries(lines.filter(isTracked).map((l) => [l.id, receiveDraft(l)])));
+        setError(null);
         setReceiveOpen(true);
     };
     const submitReceive = () => {
@@ -87,7 +116,17 @@ const TransferDetailPage = () => {
         const over = lines.find((l) => (parseFloat(receiveQty[l.id] ?? '0') || 0) > l.quantity_in_transit);
         if (payload.length === 0) { setError('Enter a quantity to receive'); return; }
         if (over) { setError('Cannot receive more than is in transit'); return; }
-        run(() => stockTransferService.receive(transfer.id, payload, newIdempotencyKey()));
+        for (const p of payload) {
+            const l = lines.find((x) => x.id === p.line_id);
+            if (!l || !isTracked(l)) continue;
+            const message = validateLineTracking(l, p.quantity, receiveTracking[l.id] ?? emptyDraft(), inTransitBatches(l));
+            if (message) { setError(message); return; }
+        }
+        const withTracking = payload.map((p) => {
+            const l = lines.find((x) => x.id === p.line_id);
+            return l && isTracked(l) ? { ...p, ...selectionFor(l, receiveTracking[l.id] ?? emptyDraft()) } : p;
+        });
+        run(() => stockTransferService.receive(transfer.id, withTracking, newIdempotencyKey()));
     };
 
     const primaryAction =
@@ -122,7 +161,7 @@ const TransferDetailPage = () => {
                 </Card>
             }
         >
-            {error && <Alert variant="error">{error}</Alert>}
+            {error && !receiveOpen && !shipOpen && <Alert variant="error">{error}</Alert>}
             <Card title="Lines">
                 <DataTable
                     columns={[
@@ -137,6 +176,11 @@ const TransferDetailPage = () => {
                         { key: 'in_transit', header: 'In transit', align: 'right', render: (l: TransferLine) => l.quantity_in_transit },
                         { key: 'received', header: 'Received', align: 'right', render: (l: TransferLine) => l.quantity_received },
                         { key: 'returned', header: 'Returned', align: 'right', render: (l: TransferLine) => l.quantity_returned },
+                        { key: 'tracking', header: 'Serial / batch', render: (l: TransferLine) => (
+                            (l.tracking ?? []).length === 0 ? '-' : (l.tracking ?? []).map((r) => (
+                                r.serial_number ?? `${r.batch_number ?? r.batch_id} x ${r.quantity}`
+                            )).join(', ')
+                        ) },
                     ]}
                     rows={lines}
                     rowKey={(l: TransferLine) => l.id}
@@ -173,6 +217,38 @@ const TransferDetailPage = () => {
                     rows={lines.filter((l) => l.quantity_in_transit > 0)}
                     rowKey={(l: TransferLine) => l.id}
                 />
+                {lines.filter((l) => isTracked(l) && l.quantity_in_transit > 0 && (parseFloat(receiveQty[l.id] ?? '0') || 0) > 0).map((l) => (
+                    <TransferTrackingFields
+                        key={l.id}
+                        line={l}
+                        draft={receiveTracking[l.id] ?? emptyDraft()}
+                        {...receiveOptionsFor(l)}
+                        onChange={(next) => setReceiveTracking((prev) => ({ ...prev, [l.id]: next }))}
+                    />
+                ))}
+                {receiveOpen && error && <Alert variant="error">{error}</Alert>}
+            </Modal>
+            <Modal
+                open={shipOpen}
+                onClose={() => setShipOpen(false)}
+                title="Ship transfer"
+                description={`Choose the serial numbers and batches leaving ${transfer.from_warehouse_name ?? 'the source warehouse'}.`}
+                footer={
+                    <div className="flex justify-end gap-nb-2">
+                        <Button variant="secondary" onClick={() => setShipOpen(false)}>Cancel</Button>
+                        <Button onClick={submitShip} loading={busy} disabled={shipPicker.loading || !!shipPicker.error}>Ship</Button>
+                    </div>
+                }
+            >
+                <ShipTrackingSection
+                    lines={shipPicker.trackedLines}
+                    options={shipPicker.options}
+                    loading={shipPicker.loading}
+                    error={shipPicker.error}
+                    drafts={shipTracking}
+                    onChange={(lineId, next) => setShipTracking((prev) => ({ ...prev, [lineId]: next }))}
+                />
+                {shipOpen && error && <Alert variant="error">{error}</Alert>}
             </Modal>
             {confirmDialog}
         </DetailPageTemplate>

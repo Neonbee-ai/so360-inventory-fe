@@ -2,6 +2,33 @@ import { inventoryService } from './inventoryService';
 
 export type TransferStatus = 'draft' | 'in_transit' | 'received' | 'cancelled';
 
+export type TrackingMode = 'unit' | 'batch' | 'serial';
+
+export interface TransferLineTracking {
+    serial_id: string | null;
+    serial_number: string | null;
+    batch_id: string | null;
+    batch_number: string | null;
+    quantity: number;
+    quantity_received: number;
+    quantity_returned: number;
+}
+
+/** Serial numbers / batches chosen for one transfer line. */
+export interface TrackingSelection {
+    serial_numbers?: string[];
+    batches?: Array<{ batch_id: string; quantity: number }>;
+}
+
+export interface ShipLinePayload extends TrackingSelection { line_id: string }
+
+/** Serials / batches that can be picked at a warehouse (Inventory BE `/stock/lots`). */
+export interface AvailableTracking {
+    tracking_mode: TrackingMode;
+    batches: Array<{ batch_id: string; batch_number: string | null; expiry_date: string | null; available: number }>;
+    serials: Array<{ serial_id: string; serial_number: string }>;
+}
+
 export interface TransferLine {
     id: string;
     item_id: string;
@@ -11,6 +38,8 @@ export interface TransferLine {
     quantity_received: number;
     quantity_returned: number;
     quantity_in_transit: number;
+    tracking_mode?: TrackingMode;
+    tracking?: TransferLineTracking[];
 }
 
 export interface StockTransfer {
@@ -57,10 +86,17 @@ export const stockTransferService = {
     }): Promise<StockTransfer> {
         return inventoryService.request(base, json(dto));
     },
-    ship(id: string, idempotencyKey: string): Promise<StockTransfer> {
-        return inventoryService.request(`${base}/${id}/ship`, json({ idempotency_key: idempotencyKey }));
+    ship(id: string, idempotencyKey: string, lines?: ShipLinePayload[]): Promise<StockTransfer> {
+        return inventoryService.request(
+            `${base}/${id}/ship`,
+            json({ idempotency_key: idempotencyKey, ...(lines && lines.length > 0 ? { lines } : {}) }),
+        );
     },
-    receive(id: string, lines: Array<{ line_id: string; quantity: number }>, idempotencyKey: string): Promise<StockTransfer> {
+    availableTracking(itemId: string, warehouseId: string): Promise<AvailableTracking> {
+        const qs = new URLSearchParams({ item_id: itemId, warehouse_id: warehouseId });
+        return inventoryService.request(`/stock/lots?${qs.toString()}`);
+    },
+    receive(id: string, lines: Array<{ line_id: string; quantity: number } & TrackingSelection>, idempotencyKey: string): Promise<StockTransfer> {
         return inventoryService.request(`${base}/${id}/receive`, json({ lines, idempotency_key: idempotencyKey }));
     },
     cancel(id: string, idempotencyKey: string): Promise<StockTransfer> {
