@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useVocabulary } from '@so360/shell-context';
 import {
-    Alert, Badge, Button, Card, DataTable, DescriptionList, DetailPageTemplate, EmptyState, Modal, TextField, useConfirm,
+    Alert, Badge, Button, Card, Cluster, DataTable, DescriptionList, DetailPageTemplate, EmptyState, Modal, Stack, TextField, useConfirm,
 } from '@so360/design-system';
 import { stockTransferService, type StockTransfer, type TransferLine } from '../../services/stockTransferService';
 import { useInventoryFormatters } from '../../utils/formatters';
@@ -166,10 +166,10 @@ const TransferDetailPage = () => {
                 <DataTable
                     columns={[
                         { key: 'item', header: 'Item', alwaysVisible: true, render: (l: TransferLine) => (
-                            <div>
+                            <Stack gap="none">
                                 <div className="text-nb-body font-medium text-fg">{l.item?.name ?? l.item_id}</div>
                                 {l.item?.sku && <div className="text-nb-caption text-fg-subtle">{l.item.sku}</div>}
-                            </div>
+                            </Stack>
                         ) },
                         { key: 'quantity', header: 'Quantity', align: 'right', render: (l: TransferLine) => l.quantity },
                         { key: 'shipped', header: 'Shipped', align: 'right', render: (l: TransferLine) => l.quantity_shipped },
@@ -191,10 +191,10 @@ const TransferDetailPage = () => {
                 onClose={() => setReceiveOpen(false)}
                 title="Receive stock"
                 footer={
-                    <div className="flex justify-end gap-nb-2">
+                    <Cluster justify="end">
                         <Button variant="secondary" onClick={() => setReceiveOpen(false)}>Cancel</Button>
                         <Button onClick={submitReceive} loading={busy}>Receive</Button>
-                    </div>
+                    </Cluster>
                 }
             >
                 <DataTable
@@ -234,10 +234,10 @@ const TransferDetailPage = () => {
                 title="Ship transfer"
                 description={`Choose the serial numbers and batches leaving ${transfer.from_warehouse_name ?? 'the source warehouse'}.`}
                 footer={
-                    <div className="flex justify-end gap-nb-2">
+                    <Cluster justify="end">
                         <Button variant="secondary" onClick={() => setShipOpen(false)}>Cancel</Button>
                         <Button onClick={submitShip} loading={busy} disabled={shipPicker.loading || !!shipPicker.error}>Ship</Button>
-                    </div>
+                    </Cluster>
                 }
             >
                 <ShipTrackingSection

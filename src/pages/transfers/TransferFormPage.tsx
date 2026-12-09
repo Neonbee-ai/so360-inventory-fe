@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useVocabulary } from '@so360/shell-context';
 import {
-    Alert, Button, DataTable, DatePicker, EmptyState, FieldGrid, FieldGridItem, FormPageTemplate, FormSection, Select, TextField,
+    Alert, Button, DataTable, DatePicker, EmptyState, FieldGrid, FieldGridItem, FormPageTemplate, FormSection, Select, Stack, TextField,
     type DataTableColumn,
 } from '@so360/design-system';
 import { inventoryService } from '../../services/inventoryService';
@@ -83,39 +83,41 @@ const TransferFormPage = () => {
             onCancel={() => navigate('/transfers')}
             primaryAction={<Button type="submit" form="transfer-form" loading={submitting} disabled={submitting || complete.length === 0}>Create draft</Button>}
         >
-            <form id="transfer-form" onSubmit={submit} className="flex flex-col gap-nb-6">
-                <FormSection title="Route">
-                    <FieldGrid columns={2}>
-                        <FieldGridItem>
-                            <Select label="From warehouse" name="from" value={form.from} options={[{ value: '', label: 'Select...' }, ...options]}
-                                onValueChange={(v) => setForm((p) => ({ ...p, from: v }))} />
-                        </FieldGridItem>
-                        <FieldGridItem>
-                            <Select label="To warehouse" name="to" value={form.to} options={[{ value: '', label: 'Select...' }, ...options.filter((o) => o.value !== form.from)]}
-                                onValueChange={(v) => setForm((p) => ({ ...p, to: v }))} />
-                        </FieldGridItem>
-                        <FieldGridItem>
-                            <DatePicker label="Expected arrival" name="expected_at" value={form.expected_at} onChange={(v) => setForm((p) => ({ ...p, expected_at: v }))} />
-                        </FieldGridItem>
-                        <FieldGridItem>
-                            <TextField label="Reference" name="reference" value={form.reference} onChange={(e) => setForm((p) => ({ ...p, reference: e.target.value }))} />
-                        </FieldGridItem>
-                        <FieldGridItem>
-                            <TextField label="Notes" name="notes" value={form.notes} onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))} />
-                        </FieldGridItem>
-                    </FieldGrid>
-                </FormSection>
-                <FormSection title="Items">
-                    <DataTable
-                        columns={columns}
-                        rows={lines}
-                        rowKey={(l) => String(lines.indexOf(l))}
-                        rowActions={(l) => [{ label: 'Remove line', onSelect: () => setLines((prev) => prev.filter((x) => x !== l)) }]}
-                        emptyState={<EmptyState title="No items yet" action={{ label: 'Add line', onClick: () => setLines([{ item_id: '', name: '', quantity: 1 }]) }} />}
-                        footer={<Button type="button" variant="ghost" size="sm" onClick={() => setLines((p) => [...p, { item_id: '', name: '', quantity: 1 }])}>+ Add line</Button>}
-                    />
-                </FormSection>
-                {error && <Alert variant="error">{error}</Alert>}
+            <form id="transfer-form" onSubmit={submit}>
+                <Stack gap="region">
+                    <FormSection title="Route">
+                        <FieldGrid columns={2}>
+                            <FieldGridItem>
+                                <Select label="From warehouse" name="from" value={form.from} options={[{ value: '', label: 'Select...' }, ...options]}
+                                    onValueChange={(v) => setForm((p) => ({ ...p, from: v }))} />
+                            </FieldGridItem>
+                            <FieldGridItem>
+                                <Select label="To warehouse" name="to" value={form.to} options={[{ value: '', label: 'Select...' }, ...options.filter((o) => o.value !== form.from)]}
+                                    onValueChange={(v) => setForm((p) => ({ ...p, to: v }))} />
+                            </FieldGridItem>
+                            <FieldGridItem>
+                                <DatePicker label="Expected arrival" name="expected_at" value={form.expected_at} onChange={(v) => setForm((p) => ({ ...p, expected_at: v }))} />
+                            </FieldGridItem>
+                            <FieldGridItem>
+                                <TextField label="Reference" name="reference" value={form.reference} onChange={(e) => setForm((p) => ({ ...p, reference: e.target.value }))} />
+                            </FieldGridItem>
+                            <FieldGridItem>
+                                <TextField label="Notes" name="notes" value={form.notes} onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))} />
+                            </FieldGridItem>
+                        </FieldGrid>
+                    </FormSection>
+                    <FormSection title="Items">
+                        <DataTable
+                            columns={columns}
+                            rows={lines}
+                            rowKey={(l) => String(lines.indexOf(l))}
+                            rowActions={(l) => [{ label: 'Remove line', onSelect: () => setLines((prev) => prev.filter((x) => x !== l)) }]}
+                            emptyState={<EmptyState title="No items yet" action={{ label: 'Add line', onClick: () => setLines([{ item_id: '', name: '', quantity: 1 }]) }} />}
+                            footer={<Button type="button" variant="ghost" size="sm" onClick={() => setLines((p) => [...p, { item_id: '', name: '', quantity: 1 }])}>+ Add line</Button>}
+                        />
+                    </FormSection>
+                    {error && <Alert variant="error">{error}</Alert>}
+                </Stack>
             </form>
         </FormPageTemplate>
     );
