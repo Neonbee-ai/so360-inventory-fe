@@ -319,7 +319,15 @@ const RFQDetailPage = () => {
                             rows={rfq.rfq_lines || []}
                             rowKey={(l: any) => l.id}
                             columns={[
-                                { key: 'item', header: 'Item', render: (l: any) => lineItemLabel({ item_id: l.item_id, description: l.description, items: l.item }).name },
+                                { key: 'item', header: 'Item', render: (l: any) => {
+                                    const label = lineItemLabel({ item_id: l.item_id, description: l.description, items: l.item });
+                                    return (
+                                        <>
+                                            {label.name}
+                                            {label.unresolved && label.ref && <span className="block text-xs text-fg-subtle font-mono">Ref {label.ref}</span>}
+                                        </>
+                                    );
+                                } },
                                 { key: 'qty', header: 'Quantity', align: 'center', render: (l: any) => l.quantity },
                                 { key: 'uom', header: 'UOM', align: 'center', render: (l: any) => l.uom || '—' },
                                 {

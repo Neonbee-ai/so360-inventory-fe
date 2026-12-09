@@ -63,6 +63,20 @@ describe('RFQDetailPage (Comb)', () => {
     expect(await screen.findByText('Item unavailable')).toBeTruthy();
   });
 
+  it('Given an unresolved RFQ line with an item id, When it loads, Then the short Ref id shows beside the fallback', async () => {
+    mockGetRFQ.mockResolvedValue(makeRFQ({
+      rfq_lines: [{ id: 'l1', item_id: 'abcdef123456', item: null, quantity: 10 }],
+    }));
+    render(<RFQDetailPage />);
+    expect(await screen.findByText('Ref abcdef12')).toBeTruthy();
+  });
+
+  it('Given a resolved RFQ line, When it loads, Then no Ref id shows', async () => {
+    render(<RFQDetailPage />);
+    await screen.findByText('Cement bag');
+    expect(screen.queryByText(/^Ref /)).toBeNull();
+  });
+
   it('Given the RFQ is still loading, When rendered, Then the skeleton slot is shown', () => {
     mockGetRFQ.mockReturnValue(new Promise(() => {}));
     const { container } = render(<RFQDetailPage />);
