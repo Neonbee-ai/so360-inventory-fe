@@ -43,6 +43,7 @@ vi.mock('../../utils/formatters', () => ({
 }));
 
 import PRDetailPage from './PRDetailPage';
+import { inventoryService } from '../../services/inventoryService';
 
 const makePR = (overrides: any = {}) => ({
   id: '12345678-aaaa-bbbb-cccc-dddddddddddd',
@@ -179,6 +180,22 @@ describe('PRDetailPage', () => {
       await waitFor(() => {
         expect(screen.getByText('STP-001')).toBeInTheDocument();
       });
+    });
+  });
+
+  describe('Given a requisition with a department (Pulse d0913906)', () => {
+    it('When department_id resolves in People Connect / Then the Overview shows the department name', async () => {
+      vi.spyOn(inventoryService, 'listTeams').mockResolvedValue([{ id: 'dept-9', name: 'Finance Ops' }]);
+      mockGetPRDetail.mockResolvedValue(makePR({ department_id: 'dept-9' }));
+      render(<PRDetailPage />);
+      await waitFor(() => expect(screen.getByText('Finance Ops')).toBeInTheDocument());
+    });
+
+    it('When the department list cannot be read / Then a neutral label is shown instead of an id or blank', async () => {
+      vi.spyOn(inventoryService, 'listTeams').mockRejectedValue(new Error('403'));
+      mockGetPRDetail.mockResolvedValue(makePR({ department_id: 'dept-9' }));
+      render(<PRDetailPage />);
+      await waitFor(() => expect(screen.getByText('Department assigned')).toBeInTheDocument());
     });
   });
 

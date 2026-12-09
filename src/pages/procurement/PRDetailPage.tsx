@@ -5,6 +5,7 @@ import { RecordNotFound, NOT_FOUND_ERROR, isNotFoundError } from '../../componen
 import { CheckCircle, XCircle, Clock, ShoppingCart } from 'lucide-react';
 import { procurementService } from '../../services/procurementService';
 import { rfqService } from '../../services/rfqService';
+import { inventoryService } from '../../services/inventoryService';
 import { useActivity, useShellBridge } from '@so360/shell-context';
 import {
     toast, getErrorMessage, useConfirm, DetailPageTemplate, Button, Badge, StatusBadge, SectionCard, DescriptionList,
@@ -72,6 +73,7 @@ interface PR {
     description: string;
     required_date: string;
     created_at: string;
+    department_id?: string | null;
     requester?: { full_name: string; email: string };
     pr_lines: PRLine[];
     source_module?: string | null;
@@ -110,6 +112,7 @@ const PRDetailPage = () => {
     const [isLoadingConversion, setIsLoadingConversion] = useState(false);
     const [isCreatingRfq, setIsCreatingRfq] = useState(false);
     const [linkedRfqs, setLinkedRfqs] = useState<LinkedRFQ[]>([]);
+    const [departmentName, setDepartmentName] = useState<string | null>(null);
     const shell = useShellBridge() as any;
     const [coverage, setCoverage] = useState<any[] | null>(null);
     const [returnDialog, setReturnDialog] = useState<{ reason: string } | null>(null);
@@ -150,6 +153,20 @@ const PRDetailPage = () => {
             setIsLoading(false);
         }
     };
+
+    // The requisition stores only department_id (People Connect owns the name).
+    const departmentId = pr?.department_id || null;
+    useEffect(() => {
+        if (!departmentId) { setDepartmentName(null); return; }
+        let cancelled = false;
+        Promise.resolve()
+            .then(() => inventoryService.listTeams())
+            .then((list) => {
+                if (!cancelled) setDepartmentName((list || []).find((d) => d.id === departmentId)?.name ?? null);
+            })
+            .catch(() => { if (!cancelled) setDepartmentName(null); });
+        return () => { cancelled = true; };
+    }, [departmentId]);
 
     const handleApprove = async (gateName: string) => {
         if (!id) return;
@@ -337,6 +354,7 @@ const PRDetailPage = () => {
 
     const overview = [
         { label: 'Requester', value: pr.requester?.full_name || 'System' },
+        pr.department_id ? { label: 'Department', value: departmentName || 'Department assigned' } : null,
         { label: 'Required Date', value: pr.required_date ? formatters.formatDate(pr.required_date) : 'Not set' },
         { label: 'Created', value: formatters.formatDateTime(pr.created_at) },
         pr.description ? { label: 'Description', value: pr.description } : null,
