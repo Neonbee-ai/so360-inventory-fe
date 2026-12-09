@@ -166,6 +166,24 @@ describe('PODetailPage', () => {
         expect(screen.getByText('WGT-001')).toBeInTheDocument();
       });
     });
+
+    it('When items is null and the line has no description / Then shows the Item unavailable fallback with the short id (Pulse 1a81e13b)', async () => {
+      mockGetPODetail.mockResolvedValue(makePO({ po_lines: [makePOLine({ items: null, description: '', item_id: 'abcdef1234567' })] }));
+      render(<PODetailPage />);
+      await waitFor(() => {
+        expect(screen.getByText('Item unavailable')).toBeInTheDocument();
+      });
+      expect(screen.getByText('Ref abcdef12')).toBeInTheDocument();
+    });
+
+    it('When items is null but the line has a description / Then the description is shown, not the fallback', async () => {
+      mockGetPODetail.mockResolvedValue(makePO({ po_lines: [makePOLine({ items: null, description: 'Free text bolt' })] }));
+      render(<PODetailPage />);
+      await waitFor(() => {
+        expect(screen.getByText('Free text bolt')).toBeInTheDocument();
+      });
+      expect(screen.queryByText('Item unavailable')).not.toBeInTheDocument();
+    });
   });
 
   describe('Given API on mount', () => {
