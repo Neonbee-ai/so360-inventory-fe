@@ -37,10 +37,11 @@ const ClientAsnFormPage = () => {
         if (!form.owner) { setError('Choose the client these goods belong to'); return; }
         if (!form.warehouse) { setError('Choose the receiving warehouse'); return; }
         if (complete.length === 0) { setError('Add at least one item'); return; }
-        if (form.is_cross_dock && (!shipTo.name.trim() || !shipTo.line1.trim() || !shipTo.city.trim())) {
-            setError('A cross-dock ASN needs a ship-to name, address and city');
+        if (form.is_cross_dock && (!shipTo.name.trim() || !shipTo.line1.trim() || !shipTo.city.trim() || !(shipTo.country ?? '').trim())) {
+            setError('A cross-dock ASN needs a ship-to name, address, city and country');
             return;
         }
+        if (form.is_cross_dock && (shipTo.country ?? '').trim().length > 120) { setError('Country must be 120 characters or fewer'); return; }
         setSubmitting(true);
         setError(null);
         try {
@@ -153,7 +154,7 @@ const ClientAsnFormPage = () => {
                                 <FieldGridItem><TextField label="City" name="ship_city" required value={shipTo.city} onChange={(e) => setShip({ city: e.target.value })} /></FieldGridItem>
                                 <FieldGridItem><TextField label="State" name="ship_state" value={shipTo.state ?? ''} onChange={(e) => setShip({ state: e.target.value })} /></FieldGridItem>
                                 <FieldGridItem><TextField label="Postcode" name="ship_postcode" value={shipTo.postcode ?? ''} onChange={(e) => setShip({ postcode: e.target.value })} /></FieldGridItem>
-                                <FieldGridItem><TextField label="Country" name="ship_country" value={shipTo.country ?? ''} onChange={(e) => setShip({ country: e.target.value })} /></FieldGridItem>
+                                <FieldGridItem><TextField label="Country" name="ship_country" required value={shipTo.country ?? ''} onChange={(e) => setShip({ country: e.target.value })} /></FieldGridItem>
                             </FieldGrid>
                         </FormSection>
                     )}
