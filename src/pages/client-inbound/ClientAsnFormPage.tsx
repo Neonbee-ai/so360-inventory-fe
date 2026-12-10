@@ -32,8 +32,7 @@ const ClientAsnFormPage = () => {
     const complete = lines.filter((l) => l.item_id && l.expected_qty > 0);
     const setShip = (patch: Partial<CrossDockShipTo>) => setShipTo((p) => ({ ...p, ...patch }));
 
-    const submit = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const submit = async () => {
         if (!form.owner) { setError('Choose the client these goods belong to'); return; }
         if (!form.warehouse) { setError('Choose the receiving warehouse'); return; }
         if (complete.length === 0) { setError('Add at least one item'); return; }
@@ -100,77 +99,75 @@ const ClientAsnFormPage = () => {
             description="Tell the warehouse what a client is sending. Stock is only booked when you receive it."
             trail={trail}
             onCancel={() => navigate('/client-inbound')}
-            primaryAction={<Button type="submit" form="client-asn-form" loading={submitting} disabled={submitting || complete.length === 0}>Create ASN</Button>}
+            primaryAction={<Button onClick={submit} loading={submitting} disabled={submitting || complete.length === 0}>Create ASN</Button>}
         >
-            <form id="client-asn-form" onSubmit={submit}>
-                <Stack gap="region">
-                    <FormSection title="Shipment">
+            <Stack gap="region">
+                <FormSection title="Shipment">
+                    <FieldGrid columns={2}>
+                        <FieldGridItem>
+                            <OwnerSelect
+                                name="owner"
+                                label="Client"
+                                hint="The stock stays owned by this client."
+                                value={form.owner}
+                                includeOwn={false}
+                                clearable={false}
+                                onChange={(o) => setForm((p) => ({ ...p, owner: o }))}
+                            />
+                        </FieldGridItem>
+                        <FieldGridItem>
+                            <Select label="Receiving warehouse" name="warehouse" value={form.warehouse}
+                                options={[{ value: '', label: 'Select...' }, ...warehouses.map((w) => ({ value: w.id, label: w.name }))]}
+                                onValueChange={(v) => setForm((p) => ({ ...p, warehouse: v }))} />
+                        </FieldGridItem>
+                        <FieldGridItem>
+                            <TextField label="Client reference" name="client_reference" value={form.client_reference}
+                                onChange={(e) => setForm((p) => ({ ...p, client_reference: e.target.value }))} />
+                        </FieldGridItem>
+                        <FieldGridItem>
+                            <TextField label="Carrier" name="carrier_name" value={form.carrier_name}
+                                onChange={(e) => setForm((p) => ({ ...p, carrier_name: e.target.value }))} />
+                        </FieldGridItem>
+                        <FieldGridItem>
+                            <DatePicker label="Expected arrival" name="expected_at" value={form.expected_at}
+                                onChange={(v) => setForm((p) => ({ ...p, expected_at: v }))} />
+                        </FieldGridItem>
+                        <FieldGridItem>
+                            <TextField label="Notes" name="notes" value={form.notes}
+                                onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))} />
+                        </FieldGridItem>
+                        <FieldGridItem>
+                            <Checkbox name="is_cross_dock" label="Cross-dock" description="Skip putaway and raise the outbound order as soon as the goods are received."
+                                checked={form.is_cross_dock} onChange={(e) => setForm((p) => ({ ...p, is_cross_dock: e.target.checked }))} />
+                        </FieldGridItem>
+                    </FieldGrid>
+                </FormSection>
+                {form.is_cross_dock && (
+                    <FormSection title="Ship to">
                         <FieldGrid columns={2}>
-                            <FieldGridItem>
-                                <OwnerSelect
-                                    name="owner"
-                                    label="Client"
-                                    hint="The stock stays owned by this client."
-                                    value={form.owner}
-                                    includeOwn={false}
-                                    clearable={false}
-                                    onChange={(o) => setForm((p) => ({ ...p, owner: o }))}
-                                />
-                            </FieldGridItem>
-                            <FieldGridItem>
-                                <Select label="Receiving warehouse" name="warehouse" value={form.warehouse}
-                                    options={[{ value: '', label: 'Select...' }, ...warehouses.map((w) => ({ value: w.id, label: w.name }))]}
-                                    onValueChange={(v) => setForm((p) => ({ ...p, warehouse: v }))} />
-                            </FieldGridItem>
-                            <FieldGridItem>
-                                <TextField label="Client reference" name="client_reference" value={form.client_reference}
-                                    onChange={(e) => setForm((p) => ({ ...p, client_reference: e.target.value }))} />
-                            </FieldGridItem>
-                            <FieldGridItem>
-                                <TextField label="Carrier" name="carrier_name" value={form.carrier_name}
-                                    onChange={(e) => setForm((p) => ({ ...p, carrier_name: e.target.value }))} />
-                            </FieldGridItem>
-                            <FieldGridItem>
-                                <DatePicker label="Expected arrival" name="expected_at" value={form.expected_at}
-                                    onChange={(v) => setForm((p) => ({ ...p, expected_at: v }))} />
-                            </FieldGridItem>
-                            <FieldGridItem>
-                                <TextField label="Notes" name="notes" value={form.notes}
-                                    onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))} />
-                            </FieldGridItem>
-                            <FieldGridItem>
-                                <Checkbox name="is_cross_dock" label="Cross-dock" description="Skip putaway and raise the outbound order as soon as the goods are received."
-                                    checked={form.is_cross_dock} onChange={(e) => setForm((p) => ({ ...p, is_cross_dock: e.target.checked }))} />
-                            </FieldGridItem>
+                            <FieldGridItem><TextField label="Name" name="ship_name" required value={shipTo.name} onChange={(e) => setShip({ name: e.target.value })} /></FieldGridItem>
+                            <FieldGridItem><TextField label="Phone" name="ship_phone" value={shipTo.phone ?? ''} onChange={(e) => setShip({ phone: e.target.value })} /></FieldGridItem>
+                            <FieldGridItem><TextField label="Address line 1" name="ship_line1" required value={shipTo.line1} onChange={(e) => setShip({ line1: e.target.value })} /></FieldGridItem>
+                            <FieldGridItem><TextField label="Address line 2" name="ship_line2" value={shipTo.line2 ?? ''} onChange={(e) => setShip({ line2: e.target.value })} /></FieldGridItem>
+                            <FieldGridItem><TextField label="City" name="ship_city" required value={shipTo.city} onChange={(e) => setShip({ city: e.target.value })} /></FieldGridItem>
+                            <FieldGridItem><TextField label="State" name="ship_state" value={shipTo.state ?? ''} onChange={(e) => setShip({ state: e.target.value })} /></FieldGridItem>
+                            <FieldGridItem><TextField label="Postcode" name="ship_postcode" value={shipTo.postcode ?? ''} onChange={(e) => setShip({ postcode: e.target.value })} /></FieldGridItem>
+                            <FieldGridItem><TextField label="Country" name="ship_country" required value={shipTo.country ?? ''} onChange={(e) => setShip({ country: e.target.value })} /></FieldGridItem>
                         </FieldGrid>
                     </FormSection>
-                    {form.is_cross_dock && (
-                        <FormSection title="Ship to">
-                            <FieldGrid columns={2}>
-                                <FieldGridItem><TextField label="Name" name="ship_name" required value={shipTo.name} onChange={(e) => setShip({ name: e.target.value })} /></FieldGridItem>
-                                <FieldGridItem><TextField label="Phone" name="ship_phone" value={shipTo.phone ?? ''} onChange={(e) => setShip({ phone: e.target.value })} /></FieldGridItem>
-                                <FieldGridItem><TextField label="Address line 1" name="ship_line1" required value={shipTo.line1} onChange={(e) => setShip({ line1: e.target.value })} /></FieldGridItem>
-                                <FieldGridItem><TextField label="Address line 2" name="ship_line2" value={shipTo.line2 ?? ''} onChange={(e) => setShip({ line2: e.target.value })} /></FieldGridItem>
-                                <FieldGridItem><TextField label="City" name="ship_city" required value={shipTo.city} onChange={(e) => setShip({ city: e.target.value })} /></FieldGridItem>
-                                <FieldGridItem><TextField label="State" name="ship_state" value={shipTo.state ?? ''} onChange={(e) => setShip({ state: e.target.value })} /></FieldGridItem>
-                                <FieldGridItem><TextField label="Postcode" name="ship_postcode" value={shipTo.postcode ?? ''} onChange={(e) => setShip({ postcode: e.target.value })} /></FieldGridItem>
-                                <FieldGridItem><TextField label="Country" name="ship_country" required value={shipTo.country ?? ''} onChange={(e) => setShip({ country: e.target.value })} /></FieldGridItem>
-                            </FieldGrid>
-                        </FormSection>
-                    )}
-                    <FormSection title="Expected items">
-                        <DataTable
-                            columns={columns}
-                            rows={lines}
-                            rowKey={(l) => String(lines.indexOf(l))}
-                            rowActions={(l) => [{ label: 'Remove line', onSelect: () => setLines((prev) => prev.filter((x) => x !== l)) }]}
-                            emptyState={<EmptyState title="No items yet" action={{ label: 'Add line', onClick: () => setLines([{ ...EMPTY_LINE }]) }} />}
-                            footer={<Button type="button" variant="ghost" size="sm" onClick={() => setLines((p) => [...p, { ...EMPTY_LINE }])}>+ Add line</Button>}
-                        />
-                    </FormSection>
-                    {error && <Alert variant="error">{error}</Alert>}
-                </Stack>
-            </form>
+                )}
+                <FormSection title="Expected items">
+                    <DataTable
+                        columns={columns}
+                        rows={lines}
+                        rowKey={(l) => String(lines.indexOf(l))}
+                        rowActions={(l) => [{ label: 'Remove line', onSelect: () => setLines((prev) => prev.filter((x) => x !== l)) }]}
+                        emptyState={<EmptyState title="No items yet" action={{ label: 'Add line', onClick: () => setLines([{ ...EMPTY_LINE }]) }} />}
+                        footer={<Button type="button" variant="ghost" size="sm" onClick={() => setLines((p) => [...p, { ...EMPTY_LINE }])}>+ Add line</Button>}
+                    />
+                </FormSection>
+                {error && <Alert variant="error">{error}</Alert>}
+            </Stack>
         </FormPageTemplate>
     );
 };
