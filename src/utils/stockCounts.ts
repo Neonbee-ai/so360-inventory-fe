@@ -3,6 +3,7 @@
  * Backend contract: Inventory BE `/v1/stock-counts` (flag submodule:inventory:stock_count).
  */
 import type { BadgeTone } from '@so360/design-system';
+import type { ShellContextType } from '@so360/shell-context';
 
 export const STOCK_COUNT_FLAG = 'submodule:inventory:stock_count';
 
@@ -51,7 +52,7 @@ export interface LossReason {
 }
 
 /** Only an explicit `true` turns the feature on (a missing bridge fn means off). */
-export function isStockCountEnabled(shell: any): boolean {
+export function isStockCountEnabled(shell: ShellContextType | null): boolean {
     try {
         return shell?.isFeatureEnabled?.(STOCK_COUNT_FLAG) === true;
     } catch {

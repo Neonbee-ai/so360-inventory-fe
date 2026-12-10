@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Alert, Button, Cluster, DatePicker, Drawer, Select, Stack, TextField } from '@so360/design-system';
 import { stockCountService } from '../../services/stockCountService';
 import { OwnerSelect } from '../../components/owner/OwnerSelect';
+import { errorMessage } from '../../utils/apiError';
 import { ownerBody } from '../../utils/clientOwnedStock';
 import type { StockCount } from '../../utils/stockCounts';
 import type { WarehouseOption } from './useWarehouseNames';
@@ -37,8 +38,8 @@ export const StockCountCreateDrawer = ({ open, onClose, onCreated, warehouses, o
             });
             setWarehouseId(''); setOwner(''); setCountDate(''); setNotes('');
             onCreated(created);
-        } catch (e: any) {
-            setError(e?.message || 'Failed to start the count');
+        } catch (e: unknown) {
+            setError(errorMessage(e, 'Failed to start the count'));
         } finally {
             setSaving(false);
         }

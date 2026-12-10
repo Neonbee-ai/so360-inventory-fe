@@ -224,6 +224,9 @@ export interface AgentOption {
     detail?: string;
 }
 
+/** Stock overview: a bare array (older BE) or a paged envelope. */
+export type StockOverviewResponse = StockBalance[] | { data?: StockBalance[]; total?: number };
+
 /** A Core customer partner that can own stock (3PL client). */
 export interface OwnerPartner {
     id: string;

@@ -6,6 +6,7 @@ import type {
     DeveloperOption,
     DeveloperProfile,
     OwnerPartner,
+    StockOverviewResponse,
     DeveloperRole,
     DeveloperUpdate,
     GenerateUnitsDto,
@@ -60,6 +61,9 @@ const CLOSED_WORK_ORDER_STATUSES = new Set([
 const ITEMS_PAGE_LIMIT = 1000;
 /** Safety stop: 100k items. */
 const ITEMS_MAX_PAGES = 100;
+
+/** Core partner row fields read for owner pickers. */
+interface PartnerRow { id?: string; name?: string; display_name?: string; email?: string | null }
 
 class InventoryService {
     private orgId: string | null = null;
@@ -425,7 +429,7 @@ class InventoryService {
 
     // Stock Overview
     // Optional paging: backends that ignore these params return the full array.
-    async getStockOverview(params?: { limit?: number; offset?: number; include_total?: boolean; owner?: string }): Promise<any> {
+    async getStockOverview(params?: { limit?: number; offset?: number; include_total?: boolean; owner?: string }): Promise<StockOverviewResponse> {
         const qs = new URLSearchParams();
         if (params?.limit !== undefined) qs.set('limit', String(params.limit));
         if (params?.offset !== undefined) qs.set('offset', String(params.offset));
@@ -736,14 +740,14 @@ class InventoryService {
         const res = await this.crossServiceGet(`${this.coreOrigin}/v1/partners/${this.orgId}?${qs.toString()}`);
         const list = res?.data || (Array.isArray(res) ? res : []);
         return (Array.isArray(list) ? list : [])
-            .filter((p: any) => p && p.id)
-            .map((p: any): OwnerPartner => ({ id: String(p.id), name: String(p.name || p.display_name || p.id), email: p.email ?? null }));
+            .filter((p: PartnerRow) => p && p.id)
+            .map((p: PartnerRow): OwnerPartner => ({ id: String(p.id), name: String(p.name || p.display_name || p.id), email: p.email ?? null }));
     }
 
     /** One Core partner by id (the name behind a stored owner_customer_id). */
     async getOwnerPartner(partnerId: string): Promise<OwnerPartner | null> {
         const res = await this.crossServiceGet(`${this.coreOrigin}/v1/partners/details/${encodeURIComponent(partnerId)}`);
-        const p = res?.data ?? res;
+        const p: PartnerRow | undefined = res?.data ?? res;
         return p?.id ? { id: String(p.id), name: String(p.name || p.display_name || p.id), email: p.email ?? null } : null;
     }
 

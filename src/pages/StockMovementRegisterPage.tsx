@@ -624,7 +624,7 @@ const StockMovementRegisterPage = () => {
         ...(ownerEnabled ? [{
             key: 'owner',
             header: 'Owner',
-            render: (m: StockMovement) => <span className="text-fg-muted">{ownerLabel(ownerOf(m), ownerNames)}</span>,
+            render: (m: StockMovement) => ownerLabel(ownerOf(m), ownerNames),
         }] : []),
         {
             key: 'warehouse',

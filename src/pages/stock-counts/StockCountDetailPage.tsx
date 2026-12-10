@@ -6,6 +6,7 @@ import {
 } from '@so360/design-system';
 import { stockCountService } from '../../services/stockCountService';
 import { useAuth } from '../../hooks/useAuth';
+import { errorMessage, errorStatus } from '../../utils/apiError';
 import { useInventoryFormatters } from '../../utils/formatters';
 import { useOwnerNames } from '../../hooks/useOwnerNames';
 import { isClientOwnedStockEnabled, ownerLabel, ownerOf } from '../../utils/clientOwnedStock';
@@ -41,9 +42,9 @@ const StockCountDetailPage = () => {
             setCount(await stockCountService.get(id));
             setNotFound(false);
             setError(null);
-        } catch (e: any) {
-            if (e?.status === 404) setNotFound(true);
-            setError(e?.message || 'Failed to load the stock count');
+        } catch (e: unknown) {
+            if (errorStatus(e) === 404) setNotFound(true);
+            setError(errorMessage(e, 'Failed to load the stock count'));
         } finally {
             setLoading(false);
         }
@@ -84,9 +85,9 @@ const StockCountDetailPage = () => {
                 actual_qty: actual,
                 reason_code: patch.reason_code !== undefined ? patch.reason_code : line.reason_code,
             }]));
-        } catch (e: any) {
-            if (e?.status === 409) { toast.error('This count was already posted.'); await load(); return; }
-            setError(e?.message || 'Could not save the counted quantity');
+        } catch (e: unknown) {
+            if (errorStatus(e) === 409) { toast.error('This count was already posted.'); await load(); return; }
+            setError(errorMessage(e, 'Could not save the counted quantity'));
         }
     };
 
@@ -116,12 +117,12 @@ const StockCountDetailPage = () => {
         try {
             setCount(await stockCountService.post(count.id));
             toast.success('Stock count posted.');
-        } catch (e: any) {
-            if (e?.status === 409) {
+        } catch (e: unknown) {
+            if (errorStatus(e) === 409) {
                 toast.error('This count was already posted.');
                 await load();
             } else {
-                setError(e?.message || 'Failed to post the stock count');
+                setError(errorMessage(e, 'Failed to post the stock count'));
             }
         } finally {
             postingRef.current = false;
@@ -161,10 +162,7 @@ const StockCountDetailPage = () => {
                         data-testid="count-sheet"
                         columns={[
                             { key: 'item', header: 'Item', alwaysVisible: true, render: (l: StockCountLine) => (
-                                <Stack gap="none">
-                                    <div className="text-nb-body font-medium text-fg">{l.item_name ?? l.item_id}</div>
-                                    {l.sku && <div className="text-nb-caption text-fg-subtle">{l.sku}</div>}
-                                </Stack>
+                                l.sku ? `${l.item_name ?? l.item_id} (${l.sku})` : (l.item_name ?? l.item_id)
                             ) },
                             { key: 'expected', header: 'Expected', align: 'right', render: (l: StockCountLine) => l.expected_qty },
                             {
@@ -180,8 +178,8 @@ const StockCountDetailPage = () => {
                             },
                             { key: 'variance', header: 'Variance', align: 'right', render: (l: StockCountLine) => {
                                 if (l.variance_qty === null || l.variance_qty === undefined) return '-';
-                                const tone = l.variance_qty < 0 ? 'text-danger' : l.variance_qty > 0 ? 'text-success' : 'text-fg-muted';
-                                return <span className={`tabular-nums ${tone}`}>{l.variance_qty > 0 ? `+${l.variance_qty}` : l.variance_qty}</span>;
+                                const tone = l.variance_qty < 0 ? 'danger' : l.variance_qty > 0 ? 'success' : 'neutral';
+                                return <Badge tone={tone}>{l.variance_qty > 0 ? `+${l.variance_qty}` : String(l.variance_qty)}</Badge>;
                             } },
                             { key: 'value', header: 'Variance value', align: 'right', render: (l: StockCountLine) => (l.variance_value === null || l.variance_value === undefined ? '-' : formatters.formatCurrency(l.variance_value)) },
                             { key: 'reason', header: 'Loss reason', render: (l: StockCountLine) => {

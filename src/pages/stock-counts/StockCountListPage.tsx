@@ -5,6 +5,7 @@ import { useShellBridge } from '@so360/shell-context';
 import { Badge, Button, DataTable, EmptyState, Grid, KpiCard, ListPageTemplate, Tabs } from '@so360/design-system';
 import { stockCountService } from '../../services/stockCountService';
 import { useAuth } from '../../hooks/useAuth';
+import { errorMessage } from '../../utils/apiError';
 import { useInventoryFormatters } from '../../utils/formatters';
 import { useOwnerNames } from '../../hooks/useOwnerNames';
 import { isClientOwnedStockEnabled, ownerLabel, ownerOf } from '../../utils/clientOwnedStock';
@@ -37,7 +38,7 @@ const StockCountListPage = () => {
         setLoading(true);
         return stockCountService.list()
             .then((rows) => { setCounts(rows); setError(null); })
-            .catch((e) => setError(e?.message || 'Failed to load stock counts'))
+            .catch((e: unknown) => setError(errorMessage(e, 'Failed to load stock counts')))
             .finally(() => setLoading(false));
     }, []);
     useEffect(() => { load(); }, [load]);
@@ -73,7 +74,7 @@ const StockCountListPage = () => {
                 <DataTable
                     data-testid="stock-count-table"
                     columns={[
-                        { key: 'count_date', header: 'Count date', alwaysVisible: true, render: (c: StockCount) => <span className="text-nb-body font-medium text-fg">{formatters.formatDate(c.count_date)}</span> },
+                        { key: 'count_date', header: 'Count date', alwaysVisible: true, render: (c: StockCount) => formatters.formatDate(c.count_date) },
                         { key: 'warehouse', header: 'Warehouse', render: (c: StockCount) => warehouseNames[c.warehouse_id] ?? '-' },
                         ...(ownerEnabled ? [{ key: 'owner', header: 'Owner', render: (c: StockCount) => ownerLabel(ownerOf(c), ownerNames) }] : []),
                         { key: 'notes', header: 'Notes', render: (c: StockCount) => c.notes || '-' },

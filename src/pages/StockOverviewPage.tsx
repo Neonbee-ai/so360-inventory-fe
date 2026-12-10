@@ -21,7 +21,7 @@ const MAX_SNAPSHOT_PAGES = 50;
 export async function loadStockSnapshot(owner?: string): Promise<StockBalance[]> {
     const all: StockBalance[] = [];
     for (let i = 0; i < MAX_SNAPSHOT_PAGES; i++) {
-        const res: any = await inventoryService.getStockOverview({ limit: SNAPSHOT_LIMIT, offset: all.length, include_total: true, ...(owner ? { owner } : {}) });
+        const res = await inventoryService.getStockOverview({ limit: SNAPSHOT_LIMIT, offset: all.length, include_total: true, ...(owner ? { owner } : {}) });
         if (Array.isArray(res)) {
             if (i === 0) return res; // BE ignored the params or returned a bare array
             all.push(...res);
@@ -93,7 +93,7 @@ const StockOverviewPage = () => {
         inFlightRef.current = true;
         try {
             const offset = (page - 1) * PAGE_SIZE;
-            const res: any = await inventoryService.getStockOverview({ limit: PAGE_SIZE, offset, include_total: true, ...(ownerRef.current ? { owner: ownerRef.current } : {}) });
+            const res = await inventoryService.getStockOverview({ limit: PAGE_SIZE, offset, include_total: true, ...(ownerRef.current ? { owner: ownerRef.current } : {}) });
             if (Array.isArray(res)) {
                 // Bare array: a longer-than-page response, or a short first page, is the full set.
                 // Anything else is ambiguous (a full page, or a later page) so re-read the snapshot.
@@ -190,7 +190,7 @@ const StockOverviewPage = () => {
         ...(ownerEnabled ? [{
             key: 'owner',
             header: 'Owner',
-            render: (sl: StockBalance) => <span className="text-fg-muted">{ownerLabel(ownerOf(sl), ownerNames)}</span>,
+            render: (sl: StockBalance) => ownerLabel(ownerOf(sl), ownerNames),
         }] : []),
         {
             key: 'quantity',

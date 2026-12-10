@@ -1,3 +1,5 @@
+import type { ShellContextType } from '@so360/shell-context';
+
 /**
  * Client-owned stock (3PL) helpers. Pure, no I/O.
  * Backend contract: `owner` query param (`own` | partner uuid) and `owner_customer_id`
@@ -10,7 +12,7 @@ export const CLIENT_OWNED_STOCK_FLAG = 'submodule:inventory:client_owned_stock';
 export const OWNER_OWN = 'own';
 
 /** Only an explicit `true` turns the feature on (a missing bridge fn means off). */
-export function isClientOwnedStockEnabled(shell: any): boolean {
+export function isClientOwnedStockEnabled(shell: ShellContextType | null): boolean {
     try {
         return shell?.isFeatureEnabled?.(CLIENT_OWNED_STOCK_FLAG) === true;
     } catch {
