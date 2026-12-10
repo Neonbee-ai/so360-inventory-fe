@@ -98,8 +98,10 @@ const ClientAsnFormPage = () => {
             title="New ASN"
             description="Tell the warehouse what a client is sending. Stock is only booked when you receive it."
             trail={trail}
+            formId="client-asn-form"
+            onSubmit={submit}
             onCancel={() => navigate('/client-inbound')}
-            primaryAction={<Button onClick={submit} loading={submitting} disabled={submitting || complete.length === 0}>Create ASN</Button>}
+            primaryAction={<Button type="submit" form="client-asn-form" loading={submitting} disabled={submitting || complete.length === 0}>Create ASN</Button>}
         >
             <Stack gap="region">
                 <FormSection title="Shipment">
