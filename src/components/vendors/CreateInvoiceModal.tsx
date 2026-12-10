@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Button, FileUpload, Modal, Select, TextField, FieldGrid } from '@so360/design-system';
-import { useShellBridge } from '@so360/shell-context';
+import { Alert, Button, CurrencyInput, FileUpload, Modal, Select, TextField, FieldGrid } from '@so360/design-system';
+import { useBusinessSettings, useShellBridge } from '@so360/shell-context';
 import { procurementService } from '../../services/procurementService';
 import { mediaService } from '../../services/mediaService';
 import { inventoryService } from '../../services/inventoryService';
@@ -17,20 +17,19 @@ const num = (v: string) => {
 
 /** Same flag Accounting enforces on the bill round-off (Pulse ff4a616f). */
 export const BILL_ROUND_OFF_FLAG = 'action:accounting:bills:round_off';
-const ROUND_OFF_PATTERN = /^[+-]?\d*(\.\d{0,2})?$/;
 
 /**
  * Validate the signed round-off against the pre-round total. Mirrors the
  * server rule: at most 2 decimals, |round off| ≤ max(1, 1% of the total), and
  * the final payable can never go below zero. Returns an error message or null.
+ * Input comes from Comb CurrencyInput (number | null; null = no round off).
  */
-export function roundOffError(value: string, preRoundTotal: number): string | null {
-    const v = value.trim();
-    if (v === '' || v === '+' || v === '-') return null;
-    if (!ROUND_OFF_PATTERN.test(v) || !Number.isFinite(Number(v))) {
+export function roundOffError(value: number | null, preRoundTotal: number): string | null {
+    if (value === null) return null;
+    if (!Number.isFinite(value) || Math.abs(value * 100 - Math.round(value * 100)) > 1e-6) {
         return 'Round off must be a number with at most 2 decimals';
     }
-    const ro = round2(Number(v));
+    const ro = round2(value);
     const cap = Math.max(1, round2(Math.abs(preRoundTotal) * 0.01));
     if (Math.abs(ro) > cap) return `Round off can be at most ${cap} in either direction`;
     if (round2(preRoundTotal + ro) < 0) return 'Final payable amount cannot be negative';
@@ -62,7 +61,8 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
             return false;
         }
     })();
-    const [roundOff, setRoundOff] = useState('');
+    const { settings } = useBusinessSettings();
+    const [roundOff, setRoundOff] = useState<number | null>(null);
     const [invoiceNumber, setInvoiceNumber] = useState('');
     const [invoiceDate, setInvoiceDate] = useState(formatters.businessToday());
     const [dueDate, setDueDate] = useState('');
@@ -88,7 +88,7 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
         setGstType('none');
         setRates({ cgst: '', sgst: '', igst: '' });
         setTaxAmounts({ cgst: '', sgst: '', igst: '' });
-        setRoundOff('');
+        setRoundOff(null);
         setSelectedPO('');
         setFile(null);
         setError(null);
@@ -166,7 +166,7 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
     const computedTotal = round2(num(taxableAmount) + totalTax);
     // Round off is applied once, after GST, to the freshly derived total; it
     // never changes the taxable value or the tax.
-    const roundOffValue = roundOffEnabled ? round2(num(roundOff)) : 0;
+    const roundOffValue = roundOffEnabled && roundOff !== null ? round2(roundOff) : 0;
     const roundOffInvalid = roundOffEnabled ? roundOffError(roundOff, computedTotal) : null;
     const finalPayable = round2(computedTotal + roundOffValue);
 
@@ -354,13 +354,15 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
 
                 {roundOffEnabled && (
                     <FieldGrid>
-                        <TextField
+                        <CurrencyInput
                             name="round_off"
                             label="Round Off"
-                            type="text"
-                            inputMode="decimal"
+                            allowNegative
+                            fractionDigits={2}
+                            currency={settings?.base_currency || 'USD'}
+                            locale={settings?.document_language || 'en-US'}
                             value={roundOff}
-                            onChange={(e) => setRoundOff(e.target.value)}
+                            onChange={setRoundOff}
                             placeholder="0.00"
                             error={roundOffInvalid ?? undefined}
                             hint="Positive or negative, e.g. -0.40"
