@@ -138,12 +138,8 @@ const ClientAsnDetailPage = () => {
             <Card title="Lines">
                 <DataTable
                     columns={[
-                        { key: 'line', header: 'Item', alwaysVisible: true, render: (l: AsnLine) => (
-                            <Stack gap="none">
-                                {l.item?.name ?? l.item_id}
-                                {l.item?.sku ?? null}
-                            </Stack>
-                        ) },
+                        { key: 'item', header: 'Item', alwaysVisible: true, render: (l: AsnLine) => l.item?.name ?? l.item_id },
+                        { key: 'sku', header: 'SKU', hideBelow: 'expanded', render: (l: AsnLine) => l.item?.sku ?? '-' },
                         { key: 'batch', header: 'Batch', hideBelow: 'expanded', render: (l: AsnLine) => l.batch_number || '-' },
                         { key: 'expected', header: 'Expected', align: 'right', render: (l: AsnLine) => toNumber(l.expected_qty) },
                         { key: 'received', header: 'Received', align: 'right', render: (l: AsnLine) => toNumber(l.received_qty) },
