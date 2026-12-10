@@ -172,8 +172,8 @@ const TransferDetailPage = () => {
                     columns={[
                         { key: 'item', header: 'Item', alwaysVisible: true, render: (l: TransferLine) => (
                             <Stack gap="none">
-                                <div className="text-nb-body font-medium text-fg">{l.item?.name ?? l.item_id}</div>
-                                {l.item?.sku && <div className="text-nb-caption text-fg-subtle">{l.item.sku}</div>}
+                                {l.item?.name ?? l.item_id}
+                                {l.item?.sku}
                             </Stack>
                         ) },
                         { key: 'quantity', header: 'Quantity', align: 'right', render: (l: TransferLine) => l.quantity },

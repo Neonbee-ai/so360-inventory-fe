@@ -58,7 +58,7 @@ const TransferListPage = () => {
             <DataTable
                 data-testid="transfer-table"
                 columns={[
-                    { key: 'transfer_number', header: 'Transfer', render: (r: StockTransfer) => <span className="text-nb-body font-medium text-fg">{r.transfer_number}</span> },
+                    { key: 'transfer_number', header: 'Transfer', render: (r: StockTransfer) => r.transfer_number },
                     { key: 'from', header: 'From', render: (r: StockTransfer) => r.from_warehouse_name || '-' },
                     { key: 'to', header: 'To', render: (r: StockTransfer) => r.to_warehouse_name || '-' },
                     { key: 'lines', header: 'Lines', align: 'right', render: (r: StockTransfer) => r.line_count ?? 0 },
