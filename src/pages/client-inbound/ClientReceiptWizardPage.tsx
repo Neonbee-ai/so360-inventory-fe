@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-    Alert, Badge, Button, DataTable, DetailPageTemplate, EmptyState, Stack, Textarea, TextField, WizardPageTemplate, type DataTableColumn,
+    Alert, Badge, Button, Cluster, DataTable, DetailPageTemplate, EmptyState, Stack, Textarea, TextField, WizardPageTemplate, type DataTableColumn,
 } from '@so360/design-system';
 import ItemSearchSelector from '../../components/ItemSearchSelector';
 import { clientAsnService, errorMessage, type AsnLine, type ClientAsn, type ReceiptLinePayload } from '../../services/clientAsnService';
@@ -90,7 +90,7 @@ const ClientReceiptWizardPage = () => {
         {
             key: 'item', header: 'Item', alwaysVisible: true,
             render: (e) => (e.item_id
-                ? <span>{e.name}{e.asnLine ? '' : ' (unexpected)'}</span>
+                ? `${e.name}${e.asnLine ? '' : ' (unexpected)'}`
                 : <ItemSearchSelector value={e.item_id} selectedName={e.name} onSelect={(it) => update(e.key, { item_id: it.id, name: it.name })} />),
         },
         { key: 'expected', header: 'Expected', align: 'right', render: (e) => (e.asnLine ? toNumber(e.asnLine.expected_qty) : '-') },
@@ -162,7 +162,7 @@ const ClientReceiptWizardPage = () => {
                     content: (
                         <Stack gap="region">
                             <DataTable columns={quantityColumns} rows={entries} rowKey={(e: Entry) => e.key} />
-                            <div><Button type="button" variant="ghost" size="sm" onClick={addUnexpected}>+ Add unexpected item</Button></div>
+                            <Cluster><Button type="button" variant="ghost" size="sm" onClick={addUnexpected}>+ Add unexpected item</Button></Cluster>
                         </Stack>
                     ),
                     validate: () => {

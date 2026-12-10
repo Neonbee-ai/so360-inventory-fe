@@ -71,7 +71,7 @@ const ClientAsnListPage = () => {
             <DataTable
                 data-testid="client-asn-table"
                 columns={[
-                    { key: 'asn_number', header: 'ASN', alwaysVisible: true, render: (r: ClientAsn) => <span className="text-nb-body font-medium text-fg">{r.asn_number}</span> },
+                    { key: 'asn_number', header: 'ASN', alwaysVisible: true, render: (r: ClientAsn) => r.asn_number },
                     { key: 'client', header: 'Client', render: (r: ClientAsn) => ownerNames[r.owner_customer_id] ?? 'Client' },
                     { key: 'reference', header: 'Client reference', render: (r: ClientAsn) => r.client_reference || '-' },
                     { key: 'carrier', header: 'Carrier', hideBelow: 'expanded', render: (r: ClientAsn) => r.carrier_name || '-' },

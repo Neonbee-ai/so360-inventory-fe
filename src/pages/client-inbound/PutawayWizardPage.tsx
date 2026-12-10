@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useShellBridge } from '@so360/shell-context';
-import { Alert, Button, DataTable, EmptyState, Select, Stack, TextField, WizardPageTemplate, type DataTableColumn } from '@so360/design-system';
+import { Alert, Button, Cluster, DataTable, EmptyState, Select, Stack, TextField, WizardPageTemplate, type DataTableColumn } from '@so360/design-system';
 import ItemSearchSelector from '../../components/ItemSearchSelector';
 import { OwnerSelect } from '../../components/owner/OwnerSelect';
 import {
@@ -94,7 +94,7 @@ const PutawayWizardPage = () => {
         {
             key: 'item', header: 'Item', alwaysVisible: true,
             render: (r) => (r.item_id
-                ? <span>{r.name}</span>
+                ? r.name
                 : <ItemSearchSelector value={r.item_id} selectedName={r.name} onSelect={(it) => update(r.key, { item_id: it.id, name: it.name })} />),
         },
         {
@@ -143,12 +143,12 @@ const PutawayWizardPage = () => {
                                 rowActions={(r: Row) => [{ label: 'Remove line', onSelect: () => setRows((prev) => prev.filter((x) => x.key !== r.key)) }]}
                                 emptyState={<EmptyState title="No stock to put away yet" />}
                             />
-                            <div>
+                            <Cluster>
                                 <Button type="button" variant="ghost" size="sm"
                                     onClick={() => setRows((prev) => [...prev, { key: `n-${prev.length}-${Date.now()}`, item_id: '', name: '', quantity: '1', bin_id: '' }])}>
                                     + Add line
                                 </Button>
-                            </div>
+                            </Cluster>
                         </Stack>
                     ),
                     validate: () => {

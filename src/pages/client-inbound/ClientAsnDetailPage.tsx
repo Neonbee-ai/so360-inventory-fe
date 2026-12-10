@@ -140,8 +140,8 @@ const ClientAsnDetailPage = () => {
                     columns={[
                         { key: 'line', header: 'Item', alwaysVisible: true, render: (l: AsnLine) => (
                             <Stack gap="none">
-                                <div className="text-nb-body font-medium text-fg">{l.item?.name ?? l.item_id}</div>
-                                {l.item?.sku && <div className="text-nb-caption text-fg-subtle">{l.item.sku}</div>}
+                                {l.item?.name ?? l.item_id}
+                                {l.item?.sku ?? null}
                             </Stack>
                         ) },
                         { key: 'batch', header: 'Batch', hideBelow: 'expanded', render: (l: AsnLine) => l.batch_number || '-' },

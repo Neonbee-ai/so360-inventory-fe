@@ -73,7 +73,7 @@ const ClientAsnFormPage = () => {
             render: (l) => {
                 const i = lines.indexOf(l);
                 return l.item_id
-                    ? <span>{l.name}</span>
+                    ? l.name
                     : <ItemSearchSelector value={l.item_id} selectedName={l.name} onSelect={(it) => updateLine(i, { item_id: it.id, name: it.name })} />;
             },
         },

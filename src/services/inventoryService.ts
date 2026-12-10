@@ -935,6 +935,7 @@ class InventoryService {
         allow_backdated_transactions?: boolean;
         backdate_max_days?: number;
         allow_future_dated_transactions?: boolean;
+        asn_over_receipt_tolerance_pct?: number;
     }> {
         return this.request(`/settings/${this.orgId}/org-defaults`);
     }
@@ -945,6 +946,7 @@ class InventoryService {
         allow_backdated_transactions?: boolean;
         backdate_max_days?: number;
         allow_future_dated_transactions?: boolean;
+        asn_over_receipt_tolerance_pct?: number;
     }) {
         return this.request(`/settings/${this.orgId}/org-defaults`, {
             method: 'PATCH',
