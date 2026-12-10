@@ -363,7 +363,7 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
                             locale={settings?.document_language || 'en-US'}
                             value={roundOff}
                             onChange={setRoundOff}
-                            placeholder="0.00"
+                            placeholder="±0.00"
                             error={roundOffInvalid ?? undefined}
                             hint="Positive or negative, e.g. -0.40"
                         />
