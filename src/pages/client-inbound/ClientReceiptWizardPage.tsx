@@ -4,7 +4,7 @@ import {
     Alert, Badge, Button, DataTable, DetailPageTemplate, EmptyState, Stack, Textarea, TextField, WizardPageTemplate, type DataTableColumn,
 } from '@so360/design-system';
 import ItemSearchSelector from '../../components/ItemSearchSelector';
-import { clientAsnService, type AsnLine, type ClientAsn, type ReceiptLinePayload } from '../../services/clientAsnService';
+import { clientAsnService, errorMessage, type AsnLine, type ClientAsn, type ReceiptLinePayload } from '../../services/clientAsnService';
 import { newIdempotencyKey } from '../transfers/transferStatus';
 import { toNumber } from './clientAsnStatus';
 
@@ -139,8 +139,8 @@ const ClientReceiptWizardPage = () => {
         try {
             await clientAsnService.receive(asn.id, idempotencyKey.current, lines);
             navigate(`/client-inbound/${asn.id}`);
-        } catch (err: any) {
-            setError(err?.message || 'Receipt failed');
+        } catch (err: unknown) {
+            setError(errorMessage(err, 'Receipt failed'));
         } finally {
             setSaving(false);
         }

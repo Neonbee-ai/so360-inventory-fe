@@ -4,14 +4,14 @@ import { useShellBridge } from '@so360/shell-context';
 import { Alert, Button, DataTable, EmptyState, Select, Stack, TextField, WizardPageTemplate, type DataTableColumn } from '@so360/design-system';
 import ItemSearchSelector from '../../components/ItemSearchSelector';
 import { OwnerSelect } from '../../components/owner/OwnerSelect';
-import { clientAsnService, type PutawayMovePayload } from '../../services/clientAsnService';
-import { inventoryService } from '../../services/inventoryService';
+import {
+    clientAsnService, errorMessage, loadWarehouseBins, loadWarehouses, type BinOption, type PutawayMovePayload, type WarehouseRef,
+} from '../../services/clientAsnService';
 import { isClientOwnedStockEnabled, ownerBody } from '../../utils/clientOwnedStock';
 import { newIdempotencyKey } from '../transfers/transferStatus';
 import { toNumber } from './clientAsnStatus';
 
 interface Row { key: string; item_id: string; name: string; quantity: string; bin_id: string }
-interface BinOption { value: string; label: string }
 
 const qty = (v: string): number => {
     const n = parseFloat(v);
@@ -24,7 +24,7 @@ const PutawayWizardPage = () => {
     const asnId = params.get('asn') ?? '';
     const ownerEnabled = isClientOwnedStockEnabled(useShellBridge());
     const idempotencyKey = useRef(newIdempotencyKey());
-    const [warehouses, setWarehouses] = useState<Array<{ id: string; name: string }>>([]);
+    const [warehouses, setWarehouses] = useState<WarehouseRef[]>([]);
     const [warehouseId, setWarehouseId] = useState('');
     const [owner, setOwner] = useState('');
     const [asnNumber, setAsnNumber] = useState<string | null>(null);
@@ -39,8 +39,8 @@ const PutawayWizardPage = () => {
 
     useEffect(() => {
         let alive = true;
-        const loadWarehouses = inventoryService.getLocations()
-            .then((res: any) => { if (alive) setWarehouses(Array.isArray(res) ? res : (res?.data || res?.warehouses || [])); })
+        const warehousesLoaded = loadWarehouses()
+            .then((list) => { if (alive) setWarehouses(list); })
             .catch(() => { if (alive) setWarehouses([]); });
         const loadAsn = asnId
             ? clientAsnService.get(asnId).then((asn) => {
@@ -51,26 +51,17 @@ const PutawayWizardPage = () => {
                 setRows((asn.lines ?? [])
                     .filter((l) => toNumber(l.received_qty) > 0)
                     .map((l) => ({ key: l.id, item_id: l.item_id, name: l.item?.name ?? l.item_id, quantity: String(toNumber(l.received_qty)), bin_id: '' })));
-            }).catch((e) => { if (alive) setError(e?.message || 'ASN not found'); })
+            }).catch((e: unknown) => { if (alive) setError(errorMessage(e, 'ASN not found')); })
             : Promise.resolve();
-        Promise.all([loadWarehouses, loadAsn]).finally(() => { if (alive) setLoading(false); });
+        Promise.all([warehousesLoaded, loadAsn]).finally(() => { if (alive) setLoading(false); });
         return () => { alive = false; };
     }, [asnId]);
 
     useEffect(() => {
         if (!warehouseId) { setBins([]); return; }
         let alive = true;
-        inventoryService.getWarehouse(warehouseId)
-            .then((wh: any) => {
-                if (!alive) return;
-                const options: BinOption[] = [];
-                (wh?.warehouse_locations ?? []).forEach((loc: any) => {
-                    (loc.warehouse_bins ?? []).filter((b: any) => b.is_active !== false).forEach((b: any) => {
-                        options.push({ value: b.id, label: `${loc.name} / ${b.code}` });
-                    });
-                });
-                setBins(options);
-            })
+        loadWarehouseBins(warehouseId)
+            .then((options) => { if (alive) setBins(options); })
             .catch(() => { if (alive) setBins([]); });
         return () => { alive = false; };
     }, [warehouseId]);
@@ -92,8 +83,8 @@ const PutawayWizardPage = () => {
             await clientAsnService.putaway({ idempotency_key: idempotencyKey.current, warehouse_id: warehouseId, moves });
             setDone(true);
             navigate(asnId ? `/client-inbound/${asnId}` : '/client-inbound');
-        } catch (err: any) {
-            setError(err?.message || 'Putaway failed');
+        } catch (err: unknown) {
+            setError(errorMessage(err, 'Putaway failed'));
         } finally {
             setSaving(false);
         }

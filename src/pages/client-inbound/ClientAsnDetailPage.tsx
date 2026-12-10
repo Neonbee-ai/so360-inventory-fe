@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, Badge, Button, Card, DataTable, DescriptionList, DetailPageTemplate, EmptyState, Stack, useConfirm } from '@so360/design-system';
-import { clientAsnService, type AsnLine, type AsnReceipt, type ClientAsn, type ReceiptLine, type VarianceLine } from '../../services/clientAsnService';
-import { inventoryService } from '../../services/inventoryService';
+import { clientAsnService, errorMessage, loadWarehouses, type AsnLine, type AsnReceipt, type ClientAsn, type ReceiptLine, type VarianceLine } from '../../services/clientAsnService';
 import { useInventoryFormatters } from '../../utils/formatters';
 import { useOwnerNames } from '../../hooks/useOwnerNames';
 import { ASN_STATUS, VARIANCE_LABEL, toNumber } from './clientAsnStatus';
@@ -26,12 +25,11 @@ const ClientAsnDetailPage = () => {
             const row = await clientAsnService.get(id);
             setAsn(row);
             setError(null);
-            inventoryService.getLocations().then((res: any) => {
-                const list: Array<{ id: string; name: string }> = Array.isArray(res) ? res : (res?.data || res?.warehouses || []);
-                setWarehouseName(list.find((w) => w.id === row.warehouse_id)?.name ?? null);
-            }).catch(() => setWarehouseName(null));
-        } catch (e: any) {
-            setError(e?.message || 'ASN not found');
+            loadWarehouses()
+                .then((list) => setWarehouseName(list.find((w) => w.id === row.warehouse_id)?.name ?? null))
+                .catch(() => setWarehouseName(null));
+        } catch (e: unknown) {
+            setError(errorMessage(e, 'ASN not found'));
         } finally {
             setLoading(false);
         }
@@ -43,8 +41,8 @@ const ClientAsnDetailPage = () => {
         setError(null);
         try {
             setAsn(await fn());
-        } catch (e: any) {
-            setError(e?.message || 'Action failed');
+        } catch (e: unknown) {
+            setError(errorMessage(e, 'Action failed'));
         } finally {
             setBusy(false);
         }

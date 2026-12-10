@@ -158,3 +158,31 @@ export const clientAsnService = {
         return inventoryService.request('/putaway', post(dto));
     },
 };
+
+export interface WarehouseRef { id: string; name: string }
+export interface BinOption { value: string; label: string }
+
+interface WarehouseList { data?: WarehouseRef[]; warehouses?: WarehouseRef[] }
+interface WarehouseDetail {
+    warehouse_locations?: Array<{ name: string; warehouse_bins?: Array<{ id: string; code: string; is_active?: boolean }> }>;
+}
+
+/** Message of a caught value, falling back when it is not an Error. */
+export function errorMessage(e: unknown, fallback: string): string {
+    return e instanceof Error && e.message ? e.message : fallback;
+}
+
+/** Warehouses of the org (the locations list endpoint answers an array or a wrapped list). */
+export async function loadWarehouses(): Promise<WarehouseRef[]> {
+    const res: WarehouseRef[] | WarehouseList | null = await inventoryService.getLocations();
+    if (Array.isArray(res)) return res;
+    return res?.data ?? res?.warehouses ?? [];
+}
+
+/** Active bins of one warehouse as "Location / code" options. */
+export async function loadWarehouseBins(warehouseId: string): Promise<BinOption[]> {
+    const wh: WarehouseDetail | null = await inventoryService.getWarehouse(warehouseId);
+    return (wh?.warehouse_locations ?? []).flatMap((loc) =>
+        (loc.warehouse_bins ?? []).filter((b) => b.is_active !== false).map((b) => ({ value: b.id, label: `${loc.name} / ${b.code}` })),
+    );
+}

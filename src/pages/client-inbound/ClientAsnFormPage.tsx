@@ -4,8 +4,7 @@ import {
     Alert, Button, Checkbox, DataTable, DatePicker, EmptyState, FieldGrid, FieldGridItem, FormPageTemplate, FormSection, Select, Stack, TextField,
     type DataTableColumn,
 } from '@so360/design-system';
-import { inventoryService } from '../../services/inventoryService';
-import { clientAsnService, type CrossDockShipTo } from '../../services/clientAsnService';
+import { clientAsnService, errorMessage, loadWarehouses, type CrossDockShipTo, type WarehouseRef } from '../../services/clientAsnService';
 import ItemSearchSelector from '../../components/ItemSearchSelector';
 import { OwnerSelect } from '../../components/owner/OwnerSelect';
 
@@ -17,7 +16,7 @@ const EMPTY_SHIP_TO: CrossDockShipTo = { name: '', line1: '', city: '' };
 const ClientAsnFormPage = () => {
     const navigate = useNavigate();
     const trail = [{ label: 'Client inbound', to: '/client-inbound', onClick: () => navigate('/client-inbound') }];
-    const [warehouses, setWarehouses] = useState<Array<{ id: string; name: string }>>([]);
+    const [warehouses, setWarehouses] = useState<WarehouseRef[]>([]);
     const [form, setForm] = useState({ owner: '', warehouse: '', client_reference: '', carrier_name: '', expected_at: '', notes: '', is_cross_dock: false });
     const [shipTo, setShipTo] = useState<CrossDockShipTo>(EMPTY_SHIP_TO);
     const [lines, setLines] = useState<Line[]>([{ ...EMPTY_LINE }]);
@@ -25,9 +24,7 @@ const ClientAsnFormPage = () => {
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        inventoryService.getLocations().then((res: any) => {
-            setWarehouses(Array.isArray(res) ? res : (res?.data || res?.warehouses || []));
-        }).catch(() => setWarehouses([]));
+        loadWarehouses().then(setWarehouses).catch(() => setWarehouses([]));
     }, []);
 
     const updateLine = (i: number, patch: Partial<Line>) =>
@@ -63,8 +60,8 @@ const ClientAsnFormPage = () => {
                 })),
             });
             navigate(`/client-inbound/${created.id}`);
-        } catch (err: any) {
-            setError(err?.message || 'Failed to create ASN');
+        } catch (err: unknown) {
+            setError(errorMessage(err, 'Failed to create ASN'));
         } finally {
             setSubmitting(false);
         }
