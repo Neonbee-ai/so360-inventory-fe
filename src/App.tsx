@@ -65,6 +65,8 @@ const SupplierPerformancePage = lazy(() => import('./pages/procurement/SupplierP
 const ReconciliationPage = lazy(() => import('./pages/procurement/ReconciliationPage'));
 const CoverageSettingsPage = lazy(() => import('./pages/procurement/CoverageSettingsPage'));
 const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
+const StockCountListPage = lazy(() => import('./pages/stock-counts/StockCountListPage'));
+const StockCountDetailPage = lazy(() => import('./pages/stock-counts/StockCountDetailPage'));
 const BulkImportPage = lazy(() => import('./pages/bulk-import/BulkImportPage'));
 
 
@@ -242,6 +244,8 @@ const App = () => {
                 <Route path="locations" element={<PermissionGuard permission="warehouses.read"><FeatureGate flagKey="submodule:inventory:warehouses"><StockLocationsPage /></FeatureGate></PermissionGuard>} />
                 <Route path="warehouses/:id" element={<PermissionGuard permission="warehouses.read"><WarehouseDetailPage /></PermissionGuard>} />
                 <Route path="overview" element={<PermissionGuard permission="stock.view"><StockOverviewPage /></PermissionGuard>} />
+                <Route path="stock-counts" element={<PermissionGuard permission="stockcounts.read"><FeatureGate flagKey="submodule:inventory:stock_count"><StockCountListPage /></FeatureGate></PermissionGuard>} />
+                <Route path="stock-counts/:id" element={<PermissionGuard permission="stockcounts.read"><FeatureGate flagKey="submodule:inventory:stock_count"><StockCountDetailPage /></FeatureGate></PermissionGuard>} />
                 <Route path="serials" element={<PermissionGuard permission="items.read"><FeatureGate flagKey="submodule:inventory:serial_tracking"><SerialRegisterPage /></FeatureGate></PermissionGuard>} />
                 <Route path="movements" element={<PermissionGuard permission="stock.view"><StockMovementRegisterPage /></PermissionGuard>} />
                 {/* Legacy paths kept as redirects — notification actionUrls and
