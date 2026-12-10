@@ -12,7 +12,10 @@ vi.mock('../../../services/mediaService', () => ({ mediaService: { uploadDocumen
 vi.mock('../../../services/inventoryService', () => ({ inventoryService: { getOrgId: () => 'org-1' } }));
 
 const mockFlag = vi.hoisted(() => vi.fn((_k: string) => true));
-vi.mock('@so360/shell-context', () => ({ useShellBridge: () => ({ isFeatureEnabled: mockFlag }) }));
+vi.mock('@so360/shell-context', () => ({
+    useShellBridge: () => ({ isFeatureEnabled: mockFlag }),
+    useBusinessSettings: () => ({ settings: { base_currency: 'INR', document_language: 'en-IN' } }),
+}));
 vi.mock('../../../utils/formatters', () => ({
     useInventoryFormatters: () => ({
         businessToday: () => '2026-12-10',
