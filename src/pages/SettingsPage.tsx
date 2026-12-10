@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, Plus, ChevronRight } from 'lucide-react';
 import { inventoryService } from '../services/inventoryService';
+import { errorMessage } from '../services/clientAsnService';
 import { useAuth } from '../hooks/useAuth';
 import { useShellBridge } from '@so360/shell-context';
 import CategoryTreeView from '../components/categories/CategoryTreeView';
@@ -110,8 +111,8 @@ const SettingsPage = () => {
             setAsnTolerance(String(toleranceValue));
             setSuccess(true);
             setTimeout(() => setSuccess(false), 3000);
-        } catch (err: any) {
-            setError(err.message || 'Failed to update setting');
+        } catch (err: unknown) {
+            setError(errorMessage(err, 'Failed to update setting'));
         } finally {
             setSavingTolerance(false);
         }
