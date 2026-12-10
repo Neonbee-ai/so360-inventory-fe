@@ -58,7 +58,7 @@ const ClientReceiptWizardPage = () => {
                     serials: '',
                 })));
             })
-            .catch((e) => { if (alive) setLoadError(e?.message || 'ASN not found'); })
+            .catch((e: unknown) => { if (alive) setLoadError(errorMessage(e, 'ASN not found')); })
             .finally(() => { if (alive) setLoading(false); });
         return () => { alive = false; };
     }, [id]);

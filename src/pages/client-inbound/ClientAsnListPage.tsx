@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { Alert, Badge, Button, DataTable, EmptyState, ListPageTemplate, Pagination, Tabs } from '@so360/design-system';
-import { clientAsnService, type AsnListResult, type AsnStatus, type ClientAsn } from '../../services/clientAsnService';
+import { clientAsnService, errorMessage, type AsnListResult, type AsnStatus, type ClientAsn } from '../../services/clientAsnService';
 import { useInventoryFormatters } from '../../utils/formatters';
 import { useOwnerNames } from '../../hooks/useOwnerNames';
 import { ASN_STATUS, ASN_TABS } from './clientAsnStatus';
@@ -28,7 +28,7 @@ const ClientAsnListPage = () => {
         clientAsnService
             .list({ status, search: search.trim() || undefined, page, limit: PAGE_SIZE })
             .then((res) => { if (alive) { setResult(res); setError(null); } })
-            .catch((e) => { if (alive) setError(e?.message || 'Failed to load ASNs'); })
+            .catch((e: unknown) => { if (alive) setError(errorMessage(e, 'Failed to load ASNs')); })
             .finally(() => { if (alive) setLoading(false); });
         return () => { alive = false; };
     }, [status, search, page, reloadKey]);
