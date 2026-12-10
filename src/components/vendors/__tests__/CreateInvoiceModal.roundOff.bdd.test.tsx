@@ -102,7 +102,7 @@ describe('Given the round-off flag is on', () => {
     it('When +0.40 is entered / Then the final payable is 1,180.40 and total_amount 1180.4 is submitted', async () => {
         open();
         fillIntraState();
-        type('round_off', '+0.40');
+        type('round_off', '0.40');
         expect(field('final_payable_amount').value).toContain('1,180.40');
         submit();
         await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
@@ -140,13 +140,14 @@ describe('Given the round-off flag is on', () => {
 });
 
 describe('Given an invalid round off', () => {
-    it('When the text is not a number / Then an error shows and the invoice is not created', () => {
+    it('When the text is not a number / Then the currency field keeps no value and no round_off is sent', async () => {
         open();
         fillIntraState();
         type('round_off', 'abc');
         submit();
-        expect(screen.getAllByText(/round off must be a number/i).length).toBeGreaterThan(0);
-        expect(mockCreate).not.toHaveBeenCalled();
+        await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+        expect(mockCreate.mock.calls[0][0]).not.toHaveProperty('round_off');
+        expect(mockCreate.mock.calls[0][0]).toMatchObject({ total_amount: 1180 });
     });
 
     it('When it has 3 decimals / Then an error shows and the invoice is not created', () => {
@@ -184,34 +185,33 @@ describe('Given a submit already in flight', () => {
 });
 
 describe('Given roundOffError', () => {
-    it('When the value is empty or a lone sign / Then there is no error', () => {
-        expect(roundOffError('', 1180)).toBeNull();
-        expect(roundOffError('-', 1180)).toBeNull();
+    it('When the currency field is empty (null) / Then there is no error', () => {
+        expect(roundOffError(null, 1180)).toBeNull();
     });
 
     it('When -0.4 on 1180 / Then it is accepted', () => {
-        expect(roundOffError('-0.4', 1180)).toBeNull();
+        expect(roundOffError(-0.4, 1180)).toBeNull();
     });
 
     it('When exactly the cap 11.80 on 1180 / Then it is accepted, and 11.81 is rejected', () => {
-        expect(roundOffError('11.80', 1180)).toBeNull();
-        expect(roundOffError('-11.80', 1180)).toBeNull();
-        expect(roundOffError('11.81', 1180)).not.toBeNull();
+        expect(roundOffError(11.8, 1180)).toBeNull();
+        expect(roundOffError(-11.8, 1180)).toBeNull();
+        expect(roundOffError(11.81, 1180)).not.toBeNull();
     });
 
     it('When the total is 50 / Then the cap is 1 in either direction', () => {
-        expect(roundOffError('1', 50)).toBeNull();
-        expect(roundOffError('-1', 50)).toBeNull();
-        expect(roundOffError('1.01', 50)).not.toBeNull();
+        expect(roundOffError(1, 50)).toBeNull();
+        expect(roundOffError(-1, 50)).toBeNull();
+        expect(roundOffError(1.01, 50)).not.toBeNull();
     });
 
     it('When the round off would make the final payable negative / Then it is rejected', () => {
-        expect(roundOffError('-1', 0.5)).toMatch(/negative/i);
+        expect(roundOffError(-1, 0.5)).toMatch(/negative/i);
     });
 
     it('When the value has 3 decimals or is not numeric / Then it is rejected', () => {
-        expect(roundOffError('0.123', 1180)).not.toBeNull();
-        expect(roundOffError('1e2', 1180)).not.toBeNull();
-        expect(roundOffError('abc', 1180)).not.toBeNull();
+        expect(roundOffError(0.123, 1180)).not.toBeNull();
+        expect(roundOffError(Number.NaN, 1180)).not.toBeNull();
+        expect(roundOffError(Number.POSITIVE_INFINITY, 1180)).not.toBeNull();
     });
 });
