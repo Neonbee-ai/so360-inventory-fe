@@ -252,6 +252,8 @@ class ProcurementService {
         sgst_amount?: number;
         igst_rate?: number;
         igst_amount?: number;
+        /** Signed round off; total_amount = taxable + GST + round_off (Pulse ff4a616f). */
+        round_off?: number;
         po_id?: string;
         attachment_url?: string;
         tax_code_id?: string;

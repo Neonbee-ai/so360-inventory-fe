@@ -52,7 +52,7 @@ describe('CreateInvoiceModal (Comb)', () => {
     const { container } = render(<CreateInvoiceModal {...p} />);
     fireEvent.change(screen.getByPlaceholderText('e.g. INV-2026-001'), { target: { value: 'INV-9' } });
     fireEvent.change(container.querySelector('input[name="invoice_date"]')!, { target: { value: '2026-01-05' } });
-    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '250' } });
+    fireEvent.change(container.querySelector('input[name="taxable_amount"]')!, { target: { value: '250' } });
     fireEvent.submit(container.querySelector('#create-vendor-invoice-form')!);
     await waitFor(() => expect(mockCreateVendorInvoice).toHaveBeenCalled());
     expect(mockCreateVendorInvoice.mock.calls[0][0]).toMatchObject({ vendor_id: 'vendor-1', invoice_number: 'INV-9', total_amount: 250 });
@@ -64,7 +64,7 @@ describe('CreateInvoiceModal (Comb)', () => {
     const { container } = render(<CreateInvoiceModal {...props()} />);
     fireEvent.change(screen.getByPlaceholderText('e.g. INV-2026-001'), { target: { value: 'INV-9' } });
     fireEvent.change(container.querySelector('input[name="invoice_date"]')!, { target: { value: '2026-01-05' } });
-    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '250' } });
+    fireEvent.change(container.querySelector('input[name="taxable_amount"]')!, { target: { value: '250' } });
     fireEvent.submit(container.querySelector('#create-vendor-invoice-form')!);
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
