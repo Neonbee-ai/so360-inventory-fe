@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useShellBridge } from '@so360/shell-context';
 import {
     Alert, Button, Card, DataTable, DescriptionList, DatePicker, EmptyState, FieldGrid, FieldGridItem,
     FormPageTemplate, FormSection, Select, TextField, type DataTableColumn,
@@ -9,6 +10,8 @@ import { vendorService } from '../../services/vendorService';
 import { inventoryService } from '../../services/inventoryService';
 import ItemSearchSelector from '../../components/ItemSearchSelector';
 import { useInventoryFormatters } from '../../utils/formatters';
+import { OwnerSelect } from '../../components/owner/OwnerSelect';
+import { isClientOwnedStockEnabled, ownerBody } from '../../utils/clientOwnedStock';
 
 interface LineItem {
     item_id: string;
@@ -23,6 +26,7 @@ const OpeningBalancePage = () => {
     const navigate = useNavigate();
     const poListTrail = [{ label: 'Purchase Orders', to: '/procurement/po', onClick: () => navigate('/procurement/po') }];
     const formatters = useInventoryFormatters();
+    const ownerEnabled = isClientOwnedStockEnabled(useShellBridge());
     // Org business date, not the UTC day: an opening balance dated a day
     // early lands in the wrong stock period.
     const today = formatters.businessToday();
@@ -42,6 +46,7 @@ const OpeningBalancePage = () => {
         grn_number: '',
         effective_date: today,
         note: '',
+        owner: '',
     });
 
     const [items, setItems] = useState<LineItem[]>([]);
@@ -156,6 +161,7 @@ const OpeningBalancePage = () => {
                 grn_number: formData.grn_number.trim() || undefined,
                 effective_date: formData.effective_date || undefined,
                 note: formData.note.trim() || undefined,
+                ...(ownerEnabled ? ownerBody(formData.owner) : {}),
                 items: validItems.map(i => ({
                     item_id: i.item_id,
                     warehouse_id: i.warehouse_id,
@@ -357,6 +363,17 @@ const OpeningBalancePage = () => {
                                 onChange={e => setFormData(prev => ({ ...prev, grn_number: e.target.value }))}
                             />
                         </FieldGridItem>
+                        {ownerEnabled && (
+                            <FieldGridItem>
+                                <OwnerSelect
+                                    name="owner"
+                                    label="Stock owner"
+                                    hint="Leave as own stock unless this opening stock belongs to a client."
+                                    value={formData.owner}
+                                    onChange={o => setFormData(prev => ({ ...prev, owner: o }))}
+                                />
+                            </FieldGridItem>
+                        )}
                         <FieldGridItem>
                             <DatePicker
                                 label="Effective Date (Backdated)"

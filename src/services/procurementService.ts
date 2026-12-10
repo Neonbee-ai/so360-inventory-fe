@@ -277,6 +277,7 @@ class ProcurementService {
         grn_number?: string;
         effective_date?: string;
         note?: string;
+        owner_customer_id?: string;
         items: Array<{ item_id: string; warehouse_id: string; quantity: number; unit_cost: number }>;
     }) {
         return this.request('/opening-balance', {
