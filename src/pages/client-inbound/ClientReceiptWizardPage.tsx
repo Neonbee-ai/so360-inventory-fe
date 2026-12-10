@@ -1,10 +1,13 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useShellBridge } from '@so360/shell-context';
 import {
     Alert, Badge, Button, Cluster, DataTable, DetailPageTemplate, EmptyState, Stack, Textarea, TextField, WizardPageTemplate, type DataTableColumn,
 } from '@so360/design-system';
 import ItemSearchSelector from '../../components/ItemSearchSelector';
 import { clientAsnService, errorMessage, type AsnLine, type ClientAsn, type ReceiptLinePayload } from '../../services/clientAsnService';
+import { handlingUnitService, HANDLING_UNITS_FLAG } from '../../services/handlingUnitService';
+import { useScanField } from '../../hooks/useScanField';
 import { newIdempotencyKey } from '../transfers/transferStatus';
 import { toNumber } from './clientAsnStatus';
 
@@ -66,6 +69,30 @@ const ClientReceiptWizardPage = () => {
     const update = (key: string, patch: Partial<Entry>) =>
         setEntries((prev) => prev.map((e) => (e.key === key ? { ...e, ...patch } : e)));
     const active = useMemo(() => entries.filter((e) => e.item_id && (qty(e.good) > 0 || qty(e.damaged) > 0)), [entries]);
+
+    const scanEnabled = useShellBridge()?.isFeatureEnabled?.(HANDLING_UNITS_FLAG) === true;
+    const scanned = useRef(new Set<string>());
+    const warehouseId = asn?.warehouse_id;
+    const onScan = useCallback(async (code: string) => {
+        setError(null);
+        try {
+            const res = await handlingUnitService.scan(code, warehouseId);
+            if (res.kind !== 'item') { setError('Scan an item barcode or SKU here.'); return; }
+            setEntries((prev) => {
+                const hit = prev.find((e) => e.item_id === res.id);
+                if (!hit) {
+                    scanned.current.add(`new-${res.id}`);
+                    return [...prev, { key: `x-${prev.length}-${Date.now()}`, asnLine: null, item_id: res.id, name: res.label, good: '1', damaged: '0', batch: '', serials: '' }];
+                }
+                const first = !scanned.current.has(hit.key);
+                scanned.current.add(hit.key);
+                return prev.map((e) => (e.key === hit.key ? { ...e, good: first ? '1' : String(qty(e.good) + 1) } : e));
+            });
+        } catch (e: unknown) {
+            setError(errorMessage(e, 'Scan failed'));
+        }
+    }, [warehouseId]);
+    const scanField = useScanField(onScan);
 
     if (loading) return <DetailPageTemplate title="Loading ASN" trail={trail} loading />;
     if (!asn || loadError) {
@@ -161,6 +188,10 @@ const ClientReceiptWizardPage = () => {
                     label: 'Quantities',
                     content: (
                         <Stack gap="region">
+                            {scanEnabled && (
+                                <TextField name="scan-item" label="Scan items as they arrive" placeholder="Scan and press Enter"
+                                    value={scanField.value} onChange={scanField.onChange} onKeyDown={scanField.onKeyDown} />
+                            )}
                             <DataTable columns={quantityColumns} rows={entries} rowKey={(e: Entry) => e.key} />
                             <Cluster><Button type="button" variant="ghost" size="sm" onClick={addUnexpected}>+ Add unexpected item</Button></Cluster>
                         </Stack>

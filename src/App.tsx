@@ -16,6 +16,9 @@ const ClientAsnFormPage = lazy(() => import('./pages/client-inbound/ClientAsnFor
 const ClientAsnDetailPage = lazy(() => import('./pages/client-inbound/ClientAsnDetailPage'));
 const ClientReceiptWizardPage = lazy(() => import('./pages/client-inbound/ClientReceiptWizardPage'));
 const PutawayWizardPage = lazy(() => import('./pages/client-inbound/PutawayWizardPage'));
+const HandlingUnitListPage = lazy(() => import('./pages/handling-units/HandlingUnitListPage'));
+const HandlingUnitFormPage = lazy(() => import('./pages/handling-units/HandlingUnitFormPage'));
+const HandlingUnitDetailPage = lazy(() => import('./pages/handling-units/HandlingUnitDetailPage'));
 const TransferDetailPage = lazy(() => import('./pages/transfers/TransferDetailPage'));
 const TransferFormPage = lazy(() => import('./pages/transfers/TransferFormPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
@@ -266,6 +269,10 @@ const App = () => {
                 <Route path="client-inbound/putaway" element={<PermissionGuard permission="stock.transfer"><FeatureGate flagKey="submodule:inventory:client_inbound"><PutawayWizardPage /></FeatureGate></PermissionGuard>} />
                 <Route path="client-inbound/:id" element={<PermissionGuard permission="stock.view"><FeatureGate flagKey="submodule:inventory:client_inbound"><ClientAsnDetailPage /></FeatureGate></PermissionGuard>} />
                 <Route path="client-inbound/:id/receive" element={<PermissionGuard permission="stock.receive"><FeatureGate flagKey="submodule:inventory:client_inbound"><ClientReceiptWizardPage /></FeatureGate></PermissionGuard>} />
+                {/* Handling units (flag submodule:inventory:handling_units): pallets and cartons, nesting, scan, put away. */}
+                <Route path="handling-units" element={<PermissionGuard permission="stock.view"><FeatureGate flagKey="submodule:inventory:handling_units"><HandlingUnitListPage /></FeatureGate></PermissionGuard>} />
+                <Route path="handling-units/new" element={<PermissionGuard permission="stock.receive"><FeatureGate flagKey="submodule:inventory:handling_units"><HandlingUnitFormPage /></FeatureGate></PermissionGuard>} />
+                <Route path="handling-units/:id" element={<PermissionGuard permission="stock.view"><FeatureGate flagKey="submodule:inventory:handling_units"><HandlingUnitDetailPage /></FeatureGate></PermissionGuard>} />
                 <Route path="settings" element={<PermissionGuard permission={['items.update', 'warehouses.update']}><SettingsPage /></PermissionGuard>} />
                 <Route path="settings/coverage" element={<PermissionGuard permission="items.update"><FeatureGate flagKey="submodule:inventory:demand_coverage"><CoverageSettingsPage /></FeatureGate></PermissionGuard>} />
                 <Route path="settings/evaluation" element={<PermissionGuard permission="items.update"><FeatureGate flagKey="submodule:inventory:sourcing_evaluation"><EvaluationSettingsPage /></FeatureGate></PermissionGuard>} />

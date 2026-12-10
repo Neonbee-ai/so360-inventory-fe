@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useShellBridge } from '@so360/shell-context';
 import { Alert, Button, Cluster, DataTable, EmptyState, Select, Stack, TextField, WizardPageTemplate, type DataTableColumn } from '@so360/design-system';
@@ -7,6 +7,8 @@ import { OwnerSelect } from '../../components/owner/OwnerSelect';
 import {
     clientAsnService, errorMessage, loadWarehouseBins, loadWarehouses, type BinOption, type PutawayMovePayload, type WarehouseRef,
 } from '../../services/clientAsnService';
+import { handlingUnitService, HANDLING_UNITS_FLAG } from '../../services/handlingUnitService';
+import { useScanField } from '../../hooks/useScanField';
 import { isClientOwnedStockEnabled, ownerBody } from '../../utils/clientOwnedStock';
 import { newIdempotencyKey } from '../transfers/transferStatus';
 import { toNumber } from './clientAsnStatus';
@@ -68,6 +70,33 @@ const PutawayWizardPage = () => {
 
     const update = (key: string, patch: Partial<Row>) => setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
     const active = useMemo(() => rows.filter((r) => r.item_id && qty(r.quantity) > 0), [rows]);
+    const scanEnabled = useShellBridge()?.isFeatureEnabled?.(HANDLING_UNITS_FLAG) === true;
+    const onScan = useCallback(async (code: string) => {
+        setError(null);
+        try {
+            const res = await handlingUnitService.scan(code, warehouseId || undefined);
+            if (res.kind === 'hu') { navigate(`/handling-units/${res.id}`); return; }
+            if (res.kind === 'item') {
+                setRows((prev) => {
+                    const hit = prev.find((r) => r.item_id === res.id);
+                    if (hit) return prev.map((r) => (r.key === hit.key ? { ...r, quantity: String(qty(r.quantity) + 1) } : r));
+                    return [...prev, { key: `s-${prev.length}-${Date.now()}`, item_id: res.id, name: res.label, quantity: '1', bin_id: '' }];
+                });
+                return;
+            }
+            if (res.kind === 'bin') {
+                setRows((prev) => {
+                    const target = prev.find((r) => r.item_id && qty(r.quantity) > 0 && !r.bin_id);
+                    return target ? prev.map((r) => (r.key === target.key ? { ...r, bin_id: res.id } : r)) : prev;
+                });
+                return;
+            }
+            setError('Scan a pallet, item or bin here.');
+        } catch (e: unknown) {
+            setError(errorMessage(e, 'Scan failed'));
+        }
+    }, [warehouseId, navigate]);
+    const scanField = useScanField(onScan);
     const binLabel = (id: string) => bins.find((b) => b.value === id)?.label ?? '-';
 
     const finish = async () => {
@@ -135,6 +164,10 @@ const PutawayWizardPage = () => {
                                 onValueChange={setWarehouseId} />
                             {ownerEnabled && !asnId && (
                                 <OwnerSelect name="owner" label="Stock owner" hint="Leave as own stock unless this is a client's goods." value={owner} onChange={setOwner} />
+                            )}
+                            {scanEnabled && (
+                                <TextField name="scan-code" label="Scan a pallet, item or bin" placeholder="Scan and press Enter"
+                                    value={scanField.value} onChange={scanField.onChange} onKeyDown={scanField.onKeyDown} />
                             )}
                             <DataTable
                                 columns={stockColumns}
