@@ -5,6 +5,9 @@ import { inventoryService } from '../services/inventoryService';
 import { StockBalance } from '../types/inventory';
 import { useInventoryFormatters } from '../utils/formatters';
 import { useShellBridge } from '@so360/shell-context';
+import { OwnerSelect } from '../components/owner/OwnerSelect';
+import { useOwnerNames } from '../hooks/useOwnerNames';
+import { isClientOwnedStockEnabled, ownerLabel, ownerOf } from '../utils/clientOwnedStock';
 import { FeatureGate, ListPageTemplate, DataTable, Button, SearchInput, KpiCard, Grid, Badge, Alert, EmptyState, Pagination, type DataTableColumn, type FilterValues } from '@so360/design-system';
 
 const PAGE_SIZE = 25;
@@ -15,10 +18,10 @@ export const FULL_REFRESH_EVERY = 5;
 const MAX_SNAPSHOT_PAGES = 50;
 
 /** Read all positions in pages of SNAPSHOT_LIMIT. A BE that ignores paging returns a bare array: that is the full set. */
-export async function loadStockSnapshot(): Promise<StockBalance[]> {
+export async function loadStockSnapshot(owner?: string): Promise<StockBalance[]> {
     const all: StockBalance[] = [];
     for (let i = 0; i < MAX_SNAPSHOT_PAGES; i++) {
-        const res: any = await inventoryService.getStockOverview({ limit: SNAPSHOT_LIMIT, offset: all.length, include_total: true });
+        const res: any = await inventoryService.getStockOverview({ limit: SNAPSHOT_LIMIT, offset: all.length, include_total: true, ...(owner ? { owner } : {}) });
         if (Array.isArray(res)) {
             if (i === 0) return res; // BE ignored the params or returned a bare array
             all.push(...res);
@@ -43,6 +46,10 @@ const StockOverviewPage = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [locationFilter, setLocationFilter] = useState('All');
     const [lowStockFilter, setLowStockFilter] = useState(false);
+    const ownerEnabled = isClientOwnedStockEnabled(shell);
+    // '' = every owner; 'own' = tenant stock; otherwise a Core partner id. Server-side, so it also reaches the poll.
+    const [ownerFilter, setOwnerFilter] = useState('');
+    const ownerRef = useRef('');
     const [error, setError] = useState<string | null>(null);
     const [currentPage, setCurrentPage] = useState(1);
     const [glValuation, setGlValuation] = useState<{ gl_balance: number; source: string } | null>(null);
@@ -61,7 +68,7 @@ const StockOverviewPage = () => {
         setError(null);
         try {
             const [stockLevelsData, glData] = await Promise.all([
-                loadStockSnapshot(),
+                loadStockSnapshot(ownerRef.current),
                 inventoryService.getGLInventoryValuation(),
             ]);
             setStockLevels(stockLevelsData);
@@ -86,7 +93,7 @@ const StockOverviewPage = () => {
         inFlightRef.current = true;
         try {
             const offset = (page - 1) * PAGE_SIZE;
-            const res: any = await inventoryService.getStockOverview({ limit: PAGE_SIZE, offset, include_total: true });
+            const res: any = await inventoryService.getStockOverview({ limit: PAGE_SIZE, offset, include_total: true, ...(ownerRef.current ? { owner: ownerRef.current } : {}) });
             if (Array.isArray(res)) {
                 // Bare array: a longer-than-page response, or a short first page, is the full set.
                 // Anything else is ambiguous (a full page, or a later page) so re-read the snapshot.
@@ -115,7 +122,6 @@ const StockOverviewPage = () => {
     };
 
     useEffect(() => {
-        fetchStock();
         // Skip the 60s refresh while the tab is hidden so backgrounded tabs stop
         // polling the stock endpoint.
         const pollInterval = setInterval(() => {
@@ -124,10 +130,16 @@ const StockOverviewPage = () => {
         return () => clearInterval(pollInterval);
     }, []);
 
+    // The owner filter is server-side: re-read the snapshot (also the first load).
+    useEffect(() => {
+        ownerRef.current = ownerEnabled ? ownerFilter : '';
+        fetchStock();
+    }, [ownerFilter, ownerEnabled]);
+
     // Reset page when filters change
     useEffect(() => {
         setCurrentPage(1);
-    }, [searchTerm, locationFilter, lowStockFilter]);
+    }, [searchTerm, locationFilter, lowStockFilter, ownerFilter]);
 
     const filteredStock = stockLevels.filter(sl => {
         const item = sl.items;
@@ -147,7 +159,9 @@ const StockOverviewPage = () => {
 
     const uniqueLocations = Array.from(new Set(stockLevels.map(sl => sl.warehouses?.name).filter(Boolean)));
 
-    stateRef.current = { page: currentPage, filtered: !!searchTerm || locationFilter !== 'All' || lowStockFilter, total: stockLevels.length };
+    stateRef.current = { page: currentPage, filtered: !!searchTerm || locationFilter !== 'All' || lowStockFilter || !!ownerFilter, total: stockLevels.length };
+
+    const ownerNames = useOwnerNames([...stockLevels.map((sl) => sl.owner_customer_id), ownerFilter], ownerEnabled);
 
     const isLowRow = (sl: StockBalance) => sl.items?.min_stock_threshold != null && sl.quantity < sl.items.min_stock_threshold;
 
@@ -173,6 +187,11 @@ const StockOverviewPage = () => {
                 </div>
             ),
         },
+        ...(ownerEnabled ? [{
+            key: 'owner',
+            header: 'Owner',
+            render: (sl: StockBalance) => <span className="text-fg-muted">{ownerLabel(ownerOf(sl), ownerNames)}</span>,
+        }] : []),
         {
             key: 'quantity',
             header: 'Quantity',
@@ -203,6 +222,7 @@ const StockOverviewPage = () => {
     const filterValues: FilterValues = {
         warehouse: locationFilter === 'All' ? null : locationFilter,
         lowStock: lowStockFilter || null,
+        owner: ownerFilter || null,
     };
 
     const kpis = (
@@ -237,13 +257,21 @@ const StockOverviewPage = () => {
                 fields: [
                     { key: 'warehouse', label: 'Warehouse', type: 'select', options: uniqueLocations.map(loc => ({ value: loc as string, label: loc as string })) },
                     { key: 'lowStock', label: 'Low Stock Only', type: 'boolean' },
+                    ...(ownerEnabled ? [{
+                        key: 'owner', label: 'Owner', type: 'custom' as const,
+                        formatValue: (v: unknown) => (typeof v === 'string' ? ownerLabel(v, ownerNames) : ''),
+                        render: (v: unknown, set: (n: string | null) => void) => (
+                            <OwnerSelect name="filter-owner" value={typeof v === 'string' ? v : ''} onChange={(o) => set(o || null)} />
+                        ),
+                    }] : []),
                 ],
                 values: filterValues,
                 onChange: (v) => {
                     setLocationFilter(typeof v.warehouse === 'string' && v.warehouse ? v.warehouse : 'All');
                     setLowStockFilter(v.lowStock === true);
+                    setOwnerFilter(typeof v.owner === 'string' ? v.owner : '');
                 },
-                onClear: () => { setLocationFilter('All'); setLowStockFilter(false); },
+                onClear: () => { setLocationFilter('All'); setLowStockFilter(false); setOwnerFilter(''); },
             }}
             pagination={filteredStock.length > PAGE_SIZE ? (
                 <Pagination

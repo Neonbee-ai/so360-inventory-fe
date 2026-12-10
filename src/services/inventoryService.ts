@@ -5,6 +5,7 @@ import type {
     AgentOption,
     DeveloperOption,
     DeveloperProfile,
+    OwnerPartner,
     DeveloperRole,
     DeveloperUpdate,
     GenerateUnitsDto,
@@ -126,6 +127,15 @@ class InventoryService {
     }
 
     public async request(endpoint: string, options: RequestInit = {}) {
+        return this.send(this.baseUrl, endpoint, options);
+    }
+
+    /** Routes served under `/v1/<resource>` rather than `/v1/inventory` (stock counts, loss reasons). */
+    public async requestV1(endpoint: string, options: RequestInit = {}) {
+        return this.send(`${this.inventoryOrigin}/v1`, endpoint, options);
+    }
+
+    private async send(base: string, endpoint: string, options: RequestInit = {}) {
         if (!this.orgId) throw new Error('OrgId not set');
 
         const headers = {
@@ -136,7 +146,7 @@ class InventoryService {
             ...options.headers,
         };
 
-        const response = await fetch(`${this.baseUrl}${endpoint}`, {
+        const response = await fetch(`${base}${endpoint}`, {
             ...options,
             headers,
         });
@@ -415,11 +425,12 @@ class InventoryService {
 
     // Stock Overview
     // Optional paging: backends that ignore these params return the full array.
-    async getStockOverview(params?: { limit?: number; offset?: number; include_total?: boolean }): Promise<any> {
+    async getStockOverview(params?: { limit?: number; offset?: number; include_total?: boolean; owner?: string }): Promise<any> {
         const qs = new URLSearchParams();
         if (params?.limit !== undefined) qs.set('limit', String(params.limit));
         if (params?.offset !== undefined) qs.set('offset', String(params.offset));
         if (params?.include_total) qs.set('include_total', 'true');
+        if (params?.owner) qs.set('owner', params.owner);
         const q = qs.toString();
         return this.request(`/stock-overview/${this.orgId}${q ? `?${q}` : ''}`);
     }
@@ -717,6 +728,25 @@ class InventoryService {
         return toDeveloperProfile(p, primary);
     }
 
+    /** Customer partners from Core (single partner master) that can own stock; search is server-side. */
+    async searchOwnerPartners(search?: string): Promise<OwnerPartner[]> {
+        if (!this.orgId) throw new Error('OrgId not set');
+        const qs = new URLSearchParams({ type: 'customer', limit: '50' });
+        if (search) qs.set('search', search);
+        const res = await this.crossServiceGet(`${this.coreOrigin}/v1/partners/${this.orgId}?${qs.toString()}`);
+        const list = res?.data || (Array.isArray(res) ? res : []);
+        return (Array.isArray(list) ? list : [])
+            .filter((p: any) => p && p.id)
+            .map((p: any): OwnerPartner => ({ id: String(p.id), name: String(p.name || p.display_name || p.id), email: p.email ?? null }));
+    }
+
+    /** One Core partner by id (the name behind a stored owner_customer_id). */
+    async getOwnerPartner(partnerId: string): Promise<OwnerPartner | null> {
+        const res = await this.crossServiceGet(`${this.coreOrigin}/v1/partners/details/${encodeURIComponent(partnerId)}`);
+        const p = res?.data ?? res;
+        return p?.id ? { id: String(p.id), name: String(p.name || p.display_name || p.id), email: p.email ?? null } : null;
+    }
+
     /**
      * Core partners playing the developer or property-owner role, each tagged
      * with its role. Developers are required (errors propagate); the
@@ -934,6 +964,7 @@ class InventoryService {
         source_type?: string;
         reference_number?: string;
         movement_type?: string;
+        owner?: string;
         date_from?: string;
         date_to?: string;
         limit?: number;

@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useVocabulary } from '@so360/shell-context';
+import { useShellBridge, useVocabulary } from '@so360/shell-context';
 import {
     Alert, Badge, Button, Card, Cluster, DataTable, DescriptionList, DetailPageTemplate, EmptyState, Modal, Stack, TextField, useConfirm,
 } from '@so360/design-system';
 import { stockTransferService, type StockTransfer, type TransferLine } from '../../services/stockTransferService';
 import { useInventoryFormatters } from '../../utils/formatters';
+import { useOwnerNames } from '../../hooks/useOwnerNames';
+import { isClientOwnedStockEnabled, ownerLabel, ownerOf } from '../../utils/clientOwnedStock';
 import { TRANSFER_STATUS, newIdempotencyKey } from './transferStatus';
 import {
     emptyDraft, inTransitBatches, isTracked, receiveDraft, selectionFor, validateLineTracking, type LineTrackingDraft,
@@ -27,6 +29,8 @@ const TransferDetailPage = () => {
     const [receiveTracking, setReceiveTracking] = useState<Record<string, LineTrackingDraft>>({});
     const [shipOpen, setShipOpen] = useState(false);
     const [shipTracking, setShipTracking] = useState<Record<string, LineTrackingDraft>>({});
+    const ownerEnabled = isClientOwnedStockEnabled(useShellBridge());
+    const ownerNames = useOwnerNames([transfer?.owner_customer_id], ownerEnabled);
     const shipPicker = useShipOptions(transfer?.lines, transfer?.from_warehouse_id, shipOpen);
 
     const trail = [{ label: t('transfers', 'Transfers'), to: '/transfers', onClick: () => navigate('/transfers') }];
@@ -151,6 +155,7 @@ const TransferDetailPage = () => {
                         items={[
                             { label: 'From', value: transfer.from_warehouse_name || '-' },
                             { label: 'To', value: transfer.to_warehouse_name || '-' },
+                            ...(ownerEnabled ? [{ label: 'Stock owner', value: ownerLabel(ownerOf(transfer), ownerNames) }] : []),
                             { label: 'Reference', value: transfer.reference || '-' },
                             { label: 'Expected', value: transfer.expected_at ? formatters.formatDate(transfer.expected_at) : '-' },
                             { label: 'Shipped', value: transfer.shipped_at ? formatters.formatDateTime(transfer.shipped_at) : '-' },

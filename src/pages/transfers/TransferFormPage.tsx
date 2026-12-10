@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useVocabulary } from '@so360/shell-context';
+import { useShellBridge, useVocabulary } from '@so360/shell-context';
 import {
     Alert, Button, DataTable, DatePicker, EmptyState, FieldGrid, FieldGridItem, FormPageTemplate, FormSection, Select, Stack, TextField,
     type DataTableColumn,
@@ -8,15 +8,18 @@ import {
 import { inventoryService } from '../../services/inventoryService';
 import { stockTransferService } from '../../services/stockTransferService';
 import ItemSearchSelector from '../../components/ItemSearchSelector';
+import { OwnerSelect } from '../../components/owner/OwnerSelect';
+import { isClientOwnedStockEnabled, ownerBody } from '../../utils/clientOwnedStock';
 
 interface Line { item_id: string; name: string; quantity: number }
 
 const TransferFormPage = () => {
     const navigate = useNavigate();
     const { t } = useVocabulary();
+    const ownerEnabled = isClientOwnedStockEnabled(useShellBridge());
     const trail = [{ label: t('transfers', 'Transfers'), to: '/transfers', onClick: () => navigate('/transfers') }];
     const [warehouses, setWarehouses] = useState<Array<{ id: string; name: string }>>([]);
-    const [form, setForm] = useState({ from: '', to: '', expected_at: '', reference: '', notes: '' });
+    const [form, setForm] = useState({ from: '', to: '', expected_at: '', reference: '', notes: '', owner: '' });
     const [lines, setLines] = useState<Line[]>([{ item_id: '', name: '', quantity: 1 }]);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -46,6 +49,7 @@ const TransferFormPage = () => {
                 expected_at: form.expected_at || undefined,
                 reference: form.reference || undefined,
                 notes: form.notes || undefined,
+                ...(ownerEnabled ? ownerBody(form.owner) : {}),
                 lines: complete.map((l) => ({ item_id: l.item_id, quantity: l.quantity })),
             });
             navigate(`/transfers/${created.id}`);
@@ -95,6 +99,17 @@ const TransferFormPage = () => {
                                 <Select label="To warehouse" name="to" value={form.to} options={[{ value: '', label: 'Select...' }, ...options.filter((o) => o.value !== form.from)]}
                                     onValueChange={(v) => setForm((p) => ({ ...p, to: v }))} />
                             </FieldGridItem>
+                            {ownerEnabled && (
+                                <FieldGridItem>
+                                    <OwnerSelect
+                                        name="owner"
+                                        label="Stock owner"
+                                        hint="Leave as own stock unless this moves a client's goods."
+                                        value={form.owner}
+                                        onChange={(o) => setForm((p) => ({ ...p, owner: o }))}
+                                    />
+                                </FieldGridItem>
+                            )}
                             <FieldGridItem>
                                 <DatePicker label="Expected arrival" name="expected_at" value={form.expected_at} onChange={(v) => setForm((p) => ({ ...p, expected_at: v }))} />
                             </FieldGridItem>

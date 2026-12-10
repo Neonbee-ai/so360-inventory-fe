@@ -57,6 +57,7 @@ export interface StockTransfer {
     received_at?: string | null;
     cancelled_at?: string | null;
     created_at: string;
+    owner_customer_id?: string | null;
     line_count?: number;
     total_quantity?: number;
     lines?: TransferLine[];
@@ -82,6 +83,8 @@ export const stockTransferService = {
         expected_at?: string;
         reference?: string;
         notes?: string;
+        /** Client that owns the goods; omitted = the tenant's own stock. */
+        owner_customer_id?: string;
         lines: Array<{ item_id: string; quantity: number }>;
     }): Promise<StockTransfer> {
         return inventoryService.request(base, json(dto));
