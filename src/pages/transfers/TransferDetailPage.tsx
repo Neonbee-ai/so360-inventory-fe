@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useShellBridge, useVocabulary } from '@so360/shell-context';
 import {
-    Alert, Badge, Button, Card, Cluster, DataTable, DescriptionList, DetailPageTemplate, EmptyState, Modal, Stack, TextField, useConfirm,
+    Alert, Badge, Button, Card, Cluster, DataTable, DescriptionList, DetailPageTemplate, EmptyState, Modal, Stack, Text, TextField, useConfirm,
 } from '@so360/design-system';
 import { stockTransferService, type StockTransfer, type TransferLine } from '../../services/stockTransferService';
 import { useInventoryFormatters } from '../../utils/formatters';
@@ -172,8 +172,8 @@ const TransferDetailPage = () => {
                     columns={[
                         { key: 'item', header: 'Item', alwaysVisible: true, render: (l: TransferLine) => (
                             <Stack gap="none">
-                                {l.item?.name ?? l.item_id}
-                                {l.item?.sku}
+                                <Text weight="medium">{l.item?.name ?? l.item_id}</Text>
+                                {l.item?.sku && <Text tone="muted" mono size="caption">{l.item.sku}</Text>}
                             </Stack>
                         ) },
                         { key: 'quantity', header: 'Quantity', align: 'right', render: (l: TransferLine) => l.quantity },

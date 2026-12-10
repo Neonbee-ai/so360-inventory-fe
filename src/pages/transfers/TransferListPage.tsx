@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { useVocabulary } from '@so360/shell-context';
-import { Badge, Button, DataTable, EmptyState, ListPageTemplate, Tabs } from '@so360/design-system';
+import { Badge, Button, DataTable, EmptyState, ListPageTemplate, Tabs, Text } from '@so360/design-system';
 import { stockTransferService, type StockTransfer, type TransferStatus } from '../../services/stockTransferService';
 import { useInventoryFormatters } from '../../utils/formatters';
 import { TRANSFER_STATUS } from './transferStatus';
@@ -58,7 +58,7 @@ const TransferListPage = () => {
             <DataTable
                 data-testid="transfer-table"
                 columns={[
-                    { key: 'transfer_number', header: 'Transfer', render: (r: StockTransfer) => r.transfer_number },
+                    { key: 'transfer_number', header: 'Transfer', render: (r: StockTransfer) => <Text weight="medium">{r.transfer_number}</Text> },
                     { key: 'from', header: 'From', render: (r: StockTransfer) => r.from_warehouse_name || '-' },
                     { key: 'to', header: 'To', render: (r: StockTransfer) => r.to_warehouse_name || '-' },
                     { key: 'lines', header: 'Lines', align: 'right', render: (r: StockTransfer) => r.line_count ?? 0 },

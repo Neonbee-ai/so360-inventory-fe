@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useShellBridge, useVocabulary } from '@so360/shell-context';
 import {
-    Alert, Button, DataTable, DatePicker, EmptyState, FieldGrid, FieldGridItem, FormPageTemplate, FormSection, Select, Stack, TextField,
+    Alert, Button, DataTable, DatePicker, EmptyState, FieldGrid, FieldGridItem, FormPageTemplate, FormSection, Select, Stack, Text, TextField,
     type DataTableColumn,
 } from '@so360/design-system';
 import { inventoryService } from '../../services/inventoryService';
@@ -65,7 +65,7 @@ const TransferFormPage = () => {
             render: (l) => {
                 const i = lines.indexOf(l);
                 return l.item_id
-                    ? l.name
+                    ? <Text weight="medium">{l.name}</Text>
                     : <ItemSearchSelector value={l.item_id} selectedName={l.name} onSelect={(it) => updateLine(i, { item_id: it.id, name: it.name })} />;
             },
         },
@@ -83,8 +83,10 @@ const TransferFormPage = () => {
             title={`New ${t('transfer', 'transfer').toLowerCase()}`}
             description="Create a draft. Stock only moves when you ship it."
             trail={trail}
+            formId="transfer-form"
+            onSubmit={submit}
             onCancel={() => navigate('/transfers')}
-            primaryAction={<Button onClick={submit} loading={submitting} disabled={submitting}>Create draft</Button>}
+            primaryAction={<Button type="submit" form="transfer-form" loading={submitting} disabled={submitting || complete.length === 0}>Create draft</Button>}
         >
             <Stack gap="region">
                 <FormSection title="Route">

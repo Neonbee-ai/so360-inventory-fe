@@ -19,7 +19,7 @@ import TransferFormPage from './TransferFormPage';
 
 const WHS = [{ id: 'wh-a', name: 'Dubai DC' }, { id: 'wh-b', name: 'Abu Dhabi DC' }];
 
-const submitForm = () => fireEvent.click(screen.getByRole('button', { name: 'Create draft' }));
+const submitForm = () => fireEvent.submit(document.getElementById('transfer-form')!);
 const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 describe('TransferFormPage', () => {
