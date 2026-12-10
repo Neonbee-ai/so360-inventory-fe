@@ -49,8 +49,10 @@ const HandlingUnitFormPage = () => {
             title="New handling unit"
             description="A scannable code is generated when you save. Add contents on the next screen."
             trail={trail}
+            formId="handling-unit-form"
+            onSubmit={submit}
             onCancel={() => navigate('/handling-units')}
-            primaryAction={<Button onClick={submit} loading={submitting} disabled={submitting || !warehouseId}>Create handling unit</Button>}
+            primaryAction={<Button type="submit" form="handling-unit-form" loading={submitting} disabled={submitting || !warehouseId}>Create handling unit</Button>}
         >
             <Stack gap="region">
                 <FormSection title="Unit">
