@@ -27,8 +27,7 @@ const HandlingUnitFormPage = () => {
         return () => { alive = false; };
     }, []);
 
-    const submit = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const submit = async () => {
         setSubmitting(true);
         setError(null);
         try {
@@ -51,30 +50,28 @@ const HandlingUnitFormPage = () => {
             description="A scannable code is generated when you save. Add contents on the next screen."
             trail={trail}
             onCancel={() => navigate('/handling-units')}
-            primaryAction={<Button type="submit" form="handling-unit-form" loading={submitting} disabled={submitting || !warehouseId}>Create handling unit</Button>}
+            primaryAction={<Button onClick={submit} loading={submitting} disabled={submitting || !warehouseId}>Create handling unit</Button>}
         >
-            <form id="handling-unit-form" onSubmit={submit}>
-                <Stack gap="region">
-                    <FormSection title="Unit">
-                        <FieldGrid columns={2}>
+            <Stack gap="region">
+                <FormSection title="Unit">
+                    <FieldGrid columns={2}>
+                        <FieldGridItem>
+                            <Select label="Type" name="hu_type" value={huType} options={HU_TYPE_OPTIONS} onValueChange={(v) => setHuType(v as HuType)} />
+                        </FieldGridItem>
+                        <FieldGridItem>
+                            <Select label="Warehouse" name="warehouse" value={warehouseId}
+                                options={[{ value: '', label: 'Select...' }, ...warehouses.map((w) => ({ value: w.id, label: w.name }))]}
+                                onValueChange={setWarehouseId} />
+                        </FieldGridItem>
+                        {ownerEnabled && (
                             <FieldGridItem>
-                                <Select label="Type" name="hu_type" value={huType} options={HU_TYPE_OPTIONS} onValueChange={(v) => setHuType(v as HuType)} />
+                                <OwnerSelect name="owner" label="Stock owner" hint="Every content line carries this owner." value={owner} onChange={setOwner} />
                             </FieldGridItem>
-                            <FieldGridItem>
-                                <Select label="Warehouse" name="warehouse" value={warehouseId}
-                                    options={[{ value: '', label: 'Select...' }, ...warehouses.map((w) => ({ value: w.id, label: w.name }))]}
-                                    onValueChange={setWarehouseId} />
-                            </FieldGridItem>
-                            {ownerEnabled && (
-                                <FieldGridItem>
-                                    <OwnerSelect name="owner" label="Stock owner" hint="Every content line carries this owner." value={owner} onChange={setOwner} />
-                                </FieldGridItem>
-                            )}
-                        </FieldGrid>
-                    </FormSection>
-                    {error && <Alert variant="error">{error}</Alert>}
-                </Stack>
-            </form>
+                        )}
+                    </FieldGrid>
+                </FormSection>
+                {error && <Alert variant="error">{error}</Alert>}
+            </Stack>
         </FormPageTemplate>
     );
 };
