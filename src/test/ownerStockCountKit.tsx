@@ -5,7 +5,10 @@
  * labelled with `editable.label` that commits on blur / Enter.
  */
 import React from 'react';
-import { DataTable as StubDataTable } from './__mocks__/design-system';
+import { vi } from 'vitest';
+// importActual: the stub path IS the aliased '@so360/design-system' id, so a static import here deadlocks
+// when a spec loads this kit from inside its own vi.mock('@so360/design-system') factory (CI hang).
+const { DataTable: StubDataTable } = await vi.importActual<any>('./__mocks__/design-system');
 import type { StockCount, StockCountLine } from '../utils/stockCounts';
 
 export const OWN = 'own';
