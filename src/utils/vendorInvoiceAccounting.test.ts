@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { accountingLabel, accountingNotice, accountingStateOf } from './vendorInvoiceAccounting';
+import { accountingLabel, accountingNotice, accountingStateOf, userFacingSyncError } from './vendorInvoiceAccounting';
 
 /** BDD: how the Accounting bill hand-off reads on the Vendor profile (Pulse a4e95994). */
 const synced = { sync_status: 'synced' as const, bill_id: 'b1', bill_number: 'INV-9', bill_status: 'pending' };
@@ -34,5 +34,21 @@ describe('Given a vendor invoice', () => {
     it('When the hand-off failed or returned nothing / Then an error notice, with the reason when known', () => {
         expect(accountingNotice({ ...synced, sync_status: 'failed', error: 'down' }).message).toContain('could not create its bill: down.');
         expect(accountingNotice(null).variant).toBe('error');
+    });
+});
+
+describe('Given a failed sync caused by credentials or connectivity (Pulse aaf2b5d2)', () => {
+    it('When the error is "Invalid internal service key" / Then the notice hides it and says to retry or contact an admin', () => {
+        const m = accountingNotice({ ...synced, sync_status: 'failed', error: 'Invalid internal service key' }).message;
+        expect(m).not.toMatch(/service key/i);
+        expect(m).toContain('could not create its bill. Retry from the invoice, or contact your administrator');
+    });
+    it.each(['Unauthorized', 'HTTP 401', 'HTTP 503', 'fetch failed', 'Accounting could not be reached'])(
+        'When the error is %p / Then it is treated as technical',
+        (e) => expect(userFacingSyncError(e)).toBeNull(),
+    );
+    it('When the error is a business reason / Then it is shown as is', () => {
+        expect(userFacingSyncError('Vendor is not mapped to a payable account')).toBe('Vendor is not mapped to a payable account');
+        expect(userFacingSyncError(undefined)).toBeNull();
     });
 });

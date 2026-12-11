@@ -17,6 +17,11 @@ vi.mock('../../services/vendorService', () => ({
   },
 }));
 
+const mockRetry = vi.hoisted(() => vi.fn());
+vi.mock('../../services/procurementService', () => ({
+  procurementService: { retryVendorInvoiceAccounting: (...args: any[]) => mockRetry(...args) },
+}));
+
 vi.mock('react-router-dom', () => ({
   useParams: () => ({ id: 'vendor-1' }),
   useNavigate: () => mockNavigate,
@@ -95,5 +100,36 @@ describe('Given a vendor with invoices', () => {
     fireEvent.click(screen.getByText('finish-invoice'));
     expect(await screen.findByText(/Bill INV-9 was saved as a draft in Accounting → Bills\. Before approval an accountant needs to add: GST \/ tax code\./)).toBeInTheDocument();
     await waitFor(() => expect(mockGetVendorDetail).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('Given an invoice whose Accounting sync failed (Pulse aaf2b5d2)', () => {
+  const failed = { id: 'i7', invoice_number: 'INV-TP-007', status: 'pending_verification', total_amount: 13736, metadata: { accounting: { sync_status: 'failed', bill_id: null, error: 'Invalid internal service key' } } };
+
+  it('When the page loads / Then a Retry action shows only for the failed invoice', async () => {
+    mockGetVendorDetail.mockResolvedValue(vendor([failed, { id: 'i1', invoice_number: 'INV-1', status: 'pending_verification', total_amount: 10, metadata: { accounting: { sync_status: 'synced', bill_id: 'b1', bill_status: 'pending' } } }]));
+    render(<VendorDetailPage />);
+    expect(await screen.findByTestId('retry-accounting-i7')).toBeInTheDocument();
+    expect(screen.queryByTestId('retry-accounting-i1')).toBeNull();
+  });
+
+  it('When Retry succeeds / Then the invoice id is retried once, a success notice shows and the vendor reloads', async () => {
+    mockGetVendorDetail.mockResolvedValue(vendor([failed]));
+    mockRetry.mockResolvedValue({ sync_status: 'synced', bill_id: 'b7', bill_number: 'INV-TP-007', bill_status: 'pending' });
+    render(<VendorDetailPage />);
+    fireEvent.click(await screen.findByTestId('retry-accounting-i7'));
+    expect(await screen.findByText(/Bill INV-TP-007 is in Accounting → Bills, pending approval/)).toBeInTheDocument();
+    expect(mockRetry).toHaveBeenCalledTimes(1);
+    expect(mockRetry).toHaveBeenCalledWith('i7');
+    await waitFor(() => expect(mockGetVendorDetail).toHaveBeenCalledTimes(2));
+  });
+
+  it('When Retry fails again on credentials / Then the notice hides the service-key detail', async () => {
+    mockGetVendorDetail.mockResolvedValue(vendor([failed]));
+    mockRetry.mockResolvedValue({ sync_status: 'failed', bill_id: null, error: 'Invalid internal service key' });
+    render(<VendorDetailPage />);
+    fireEvent.click(await screen.findByTestId('retry-accounting-i7'));
+    expect(await screen.findByText(/contact your administrator/)).toBeInTheDocument();
+    expect(screen.queryByText(/service key/i)).toBeNull();
   });
 });

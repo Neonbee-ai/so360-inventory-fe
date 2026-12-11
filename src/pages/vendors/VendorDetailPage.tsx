@@ -17,6 +17,7 @@ import { useActivity, useShellBridge } from '@so360/shell-context';
 import { isVendorMasterEnabled, missingLabels } from '../../utils/vendorMaster';
 import { useInventoryFormatters } from '../../utils/formatters';
 import { accountingLabel, accountingNotice, accountingStateOf } from '../../utils/vendorInvoiceAccounting';
+import { procurementService } from '../../services/procurementService';
 
 interface VendorDetail {
     id: string;
@@ -87,6 +88,22 @@ const VendorDetailPage = () => {
     // Invoice modal state
     const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
     const [invoiceNotice, setInvoiceNotice] = useState<ReturnType<typeof accountingNotice> | null>(null);
+    const [retryingInvoiceId, setRetryingInvoiceId] = useState<string | null>(null);
+
+    /** Retry the Accounting bill for one invoice; one request at a time (Pulse aaf2b5d2). */
+    const retryInvoiceAccounting = async (invoiceId: string) => {
+        if (retryingInvoiceId) return;
+        setRetryingInvoiceId(invoiceId);
+        try {
+            const state = await procurementService.retryVendorInvoiceAccounting(invoiceId);
+            setInvoiceNotice(accountingNotice(state ?? null));
+        } catch {
+            setInvoiceNotice(accountingNotice(null));
+        } finally {
+            setRetryingInvoiceId(null);
+            fetchVendor();
+        }
+    };
 
     const fetchVendor = async () => {
         if (!id) return;
@@ -342,7 +359,29 @@ const VendorDetailPage = () => {
                                     { key: 'status', header: 'Status', render: (inv: any) => <StatusBadge status={inv.status} /> },
                                     { key: 'due_date', header: 'Due Date', render: (inv: any) => (inv.due_date ? formatters.formatDate(inv.due_date) : '--') },
                                     { key: 'total_amount', header: 'Amount', align: 'right', render: (inv: any) => formatters.formatCurrency(inv.total_amount ?? 0) },
-                                    { key: 'accounting', header: 'Accounting', render: (inv: any) => <StatusBadge status={accountingLabel(accountingStateOf(inv))} /> },
+                                    {
+                                        key: 'accounting', header: 'Accounting',
+                                        render: (inv: any) => {
+                                            const state = accountingStateOf(inv);
+                                            return (
+                                                <>
+                                                    <StatusBadge status={accountingLabel(state)} />
+                                                    {state?.sync_status === 'failed' && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            data-testid={`retry-accounting-${inv.id}`}
+                                                            loading={retryingInvoiceId === inv.id}
+                                                            disabled={retryingInvoiceId !== null}
+                                                            onClick={() => retryInvoiceAccounting(inv.id)}
+                                                        >
+                                                            Retry
+                                                        </Button>
+                                                    )}
+                                                </>
+                                            );
+                                        },
+                                    },
                                     {
                                         key: 'attachment_url', header: 'Attachment', align: 'center',
                                         render: (inv: any) => inv.attachment_url ? (
