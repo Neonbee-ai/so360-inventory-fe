@@ -132,4 +132,13 @@ describe('Given an invoice whose Accounting sync failed (Pulse aaf2b5d2)', () =>
     expect(await screen.findByText(/contact your administrator/)).toBeInTheDocument();
     expect(screen.queryByText(/service key/i)).toBeNull();
   });
+
+  it('When the user cannot manage vendors / Then no Retry action shows', async () => {
+    mockCanVendorDetail.mockImplementation((a: string) => a !== 'suppliers.create');
+    mockGetVendorDetail.mockResolvedValue(vendor([failed]));
+    render(<VendorDetailPage />);
+    expect(await screen.findByText('Sync failed')).toBeInTheDocument();
+    expect(screen.queryByTestId('retry-accounting-i7')).toBeNull();
+    mockCanVendorDetail.mockImplementation(() => true);
+  });
 });

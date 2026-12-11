@@ -366,7 +366,7 @@ const VendorDetailPage = () => {
                                             return (
                                                 <>
                                                     <StatusBadge status={accountingLabel(state)} />
-                                                    {state?.sync_status === 'failed' && (
+                                                    {canManage && state?.sync_status === 'failed' && (
                                                         <Button
                                                             variant="ghost"
                                                             size="sm"

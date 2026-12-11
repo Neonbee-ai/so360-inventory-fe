@@ -43,12 +43,13 @@ describe('Given a failed sync caused by credentials or connectivity (Pulse aaf2b
         expect(m).not.toMatch(/service key/i);
         expect(m).toContain('could not create its bill. Retry from the invoice, or contact your administrator');
     });
-    it.each(['Unauthorized', 'HTTP 401', 'HTTP 503', 'fetch failed', 'Accounting could not be reached'])(
+    it.each(['Unauthorized', 'Accounting answered HTTP 401', 'Accounting answered HTTP 503', 'fetch failed', 'Accounting could not be reached'])(
         'When the error is %p / Then it is treated as technical',
         (e) => expect(userFacingSyncError(e)).toBeNull(),
     );
     it('When the error is a business reason / Then it is shown as is', () => {
         expect(userFacingSyncError('Vendor is not mapped to a payable account')).toBe('Vendor is not mapped to a payable account');
         expect(userFacingSyncError(undefined)).toBeNull();
+        expect(userFacingSyncError('Bill 512 already exists for this vendor')).toBe('Bill 512 already exists for this vendor');
     });
 });
