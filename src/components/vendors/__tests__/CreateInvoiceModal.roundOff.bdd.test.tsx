@@ -162,13 +162,25 @@ describe('Given an invalid round off', () => {
         expect(mockCreate).not.toHaveBeenCalled();
     });
 
-    it('When it exceeds 1% of the total (cap 11.8 on 1180) / Then an error shows and the invoice is not created', () => {
+    it('When it would make the final payable negative / Then an error shows and the invoice is not created', () => {
         open();
         fillIntraState();
-        type('round_off', '12');
+        type('round_off', '-1200');
         submit();
-        expect(screen.getAllByText(/at most 11\.8/).length).toBeGreaterThan(0);
+        expect(screen.getAllByText(/cannot be negative/i).length).toBeGreaterThan(0);
         expect(mockCreate).not.toHaveBeenCalled();
+    });
+});
+
+describe('Given a round off above 1% of the total (Pulse aaf2b5d2)', () => {
+    it('When +500 is entered on 1180 / Then the final payable is 1,680.00 and total_amount 1680 is submitted', async () => {
+        open();
+        fillIntraState();
+        type('round_off', '500');
+        expect(field('final_payable_amount').value).toContain('1,680.00');
+        submit();
+        await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+        expect(mockCreate.mock.calls[0][0]).toMatchObject({ total_amount: 1680, round_off: 500, taxable_amount: 1000 });
     });
 });
 
@@ -196,16 +208,9 @@ describe('Given roundOffError', () => {
         expect(roundOffError(-0.4, 1180)).toBeNull();
     });
 
-    it('When exactly the cap 11.80 on 1180 / Then it is accepted, and 11.81 is rejected', () => {
-        expect(roundOffError(11.8, 1180)).toBeNull();
-        expect(roundOffError(-11.8, 1180)).toBeNull();
-        expect(roundOffError(11.81, 1180)).not.toBeNull();
-    });
-
-    it('When the total is 50 / Then the cap is 1 in either direction', () => {
-        expect(roundOffError(1, 50)).toBeNull();
-        expect(roundOffError(-1, 50)).toBeNull();
-        expect(roundOffError(1.01, 50)).not.toBeNull();
+    it('When 500 on 13600 (above the old 1% cap, Pulse aaf2b5d2) / Then it is accepted in both directions', () => {
+        expect(roundOffError(500, 13600)).toBeNull();
+        expect(roundOffError(-500, 13600)).toBeNull();
     });
 
     it('When the round off would make the final payable negative / Then it is rejected', () => {
