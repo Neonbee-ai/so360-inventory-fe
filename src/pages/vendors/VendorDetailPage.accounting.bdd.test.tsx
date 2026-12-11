@@ -133,6 +133,16 @@ describe('Given an invoice whose Accounting sync failed (Pulse aaf2b5d2)', () =>
     expect(screen.queryByText(/service key/i)).toBeNull();
   });
 
+  it('When the Retry request itself fails / Then the generic failed notice shows, the vendor reloads and Retry is available again', async () => {
+    mockGetVendorDetail.mockResolvedValue(vendor([failed]));
+    mockRetry.mockRejectedValue(new Error('network down'));
+    render(<VendorDetailPage />);
+    fireEvent.click(await screen.findByTestId('retry-accounting-i7'));
+    expect(await screen.findByText(/Accounting could not create its bill\. Retry from the invoice/)).toBeInTheDocument();
+    await waitFor(() => expect(mockGetVendorDetail).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByTestId('retry-accounting-i7')).not.toBeDisabled());
+  });
+
   it('When the user lacks vendor_invoices.create / Then no Retry action shows', async () => {
     mockCanVendorDetail.mockImplementation((a: string) => a !== 'vendor_invoices.create');
     mockGetVendorDetail.mockResolvedValue(vendor([failed]));
