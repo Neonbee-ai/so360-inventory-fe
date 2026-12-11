@@ -35,7 +35,7 @@ vi.mock('../services/inventoryService', () => {
       getMovements: vi.fn(), getItems: vi.fn(), getLocations: vi.fn(), getOrgDefaultLogic: fn(),
       searchProjects: vi.fn().mockResolvedValue([]), searchWorkOrders: vi.fn().mockResolvedValue([]),
       createAdjustment: vi.fn(), createTransfer: vi.fn(), searchOwnerPartners: vi.fn(), getOwnerPartner: vi.fn(),
-      getStockBalance: vi.fn().mockResolvedValue(null), getItemStock: vi.fn().mockResolvedValue(null),
+      getStockAvailability: vi.fn().mockResolvedValue({ available: 0 }), getStockBalance: vi.fn().mockResolvedValue(null), getItemStock: vi.fn().mockResolvedValue(null),
     },
   };
 });

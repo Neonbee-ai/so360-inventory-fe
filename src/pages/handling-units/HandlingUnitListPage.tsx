@@ -58,7 +58,7 @@ const HandlingUnitListPage = () => {
             loadingColumns={6}
             isEmpty={!loading && !error && rows.length === 0}
             empty={<EmptyState title={search ? 'No handling unit matches this code.' : 'No handling units in this stage.'} action={{ label: 'New handling unit', onClick: create }} />}
-            banner={error ? <Alert variant="error">{error} <Button variant="ghost" size="sm" onClick={() => setReloadKey((k) => k + 1)}>Retry</Button></Alert> : undefined}
+            notice={error ? <Alert variant="error">{error} <Button variant="ghost" size="sm" onClick={() => setReloadKey((k) => k + 1)}>Retry</Button></Alert> : undefined}
             pagination={total > PAGE_SIZE ? (
                 <Pagination currentPage={page} totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))} totalItems={total} pageSize={PAGE_SIZE} onPageChange={setPage} />
             ) : undefined}

@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({ createDraft: vi.fn(), getLocations: vi.fn(), navig
 vi.mock('../../services/stockTransferService', () => ({ stockTransferService: { createDraft: (...a: any[]) => h.createDraft(...a) } }));
 vi.mock('../../services/inventoryService', () => ({ inventoryService: { getLocations: (...a: any[]) => h.getLocations(...a) } }));
 vi.mock('react-router-dom', () => ({ useNavigate: () => h.navigate }));
-vi.mock('@so360/shell-context', () => ({ useVocabulary: () => ({ t: (_k: string, d: string) => d }) }));
+vi.mock('@so360/shell-context', () => ({ useShellBridge: () => ({ effectiveFlagsLoaded: true, isFeatureEnabled: () => false }), useVocabulary: () => ({ t: (_k: string, d: string) => d }) }));
 vi.mock('../../components/ItemSearchSelector', () => ({
   default: ({ onSelect }: any) => <button type="button" onClick={() => onSelect({ id: 'item-1', name: 'Pallet jack' })}>Pick item</button>,
 }));

@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({ list: vi.fn(), navigate: vi.fn() }));
 
 vi.mock('../../services/stockTransferService', () => ({ stockTransferService: { list: (...a: any[]) => h.list(...a) } }));
 vi.mock('react-router-dom', () => ({ useNavigate: () => h.navigate }));
-vi.mock('@so360/shell-context', () => ({ useVocabulary: () => ({ t: (_k: string, d: string) => d }) }));
+vi.mock('@so360/shell-context', () => ({ useShellBridge: () => ({ effectiveFlagsLoaded: true, isFeatureEnabled: () => false }), useVocabulary: () => ({ t: (_k: string, d: string) => d }) }));
 vi.mock('../../utils/formatters', () => ({ useInventoryFormatters: () => ({ formatDate: (d: string) => `D:${d}`, formatDateTime: (d: string) => `DT:${d}` }) }));
 
 import TransferListPage from './TransferListPage';

@@ -147,7 +147,7 @@ const StockCountDetailPage = () => {
                             { label: 'Warehouse', value: warehouseNames[count.warehouse_id] ?? '-' },
                             ...(ownerEnabled ? [{ label: 'Stock owner', value: ownerLabel(ownerOf(count), ownerNames) }] : []),
                             { label: 'Count date', value: formatters.formatDate(count.count_date) },
-                            { label: 'Posted', value: count.posted_at ? formatters.formatDateTime(count.posted_at) : '-' },
+                            { label: 'Posted on', value: count.posted_at ? formatters.formatDateTime(count.posted_at) : '-' },
                             { label: 'Net variance value', value: formatters.formatCurrency(count.total_variance_value ?? 0) },
                             ...(count.notes ? [{ label: 'Notes', value: count.notes }] : []),
                         ]}

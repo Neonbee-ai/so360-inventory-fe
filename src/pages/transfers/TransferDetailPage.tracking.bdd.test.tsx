@@ -19,7 +19,7 @@ vi.mock('../../services/stockTransferService', () => ({
   },
 }));
 vi.mock('react-router-dom', () => ({ useNavigate: () => h.navigate, useParams: () => ({ id: 't1' }) }));
-vi.mock('@so360/shell-context', () => ({ useVocabulary: () => ({ t: (_k: string, d: string) => d }) }));
+vi.mock('@so360/shell-context', () => ({ useShellBridge: () => ({ effectiveFlagsLoaded: true, isFeatureEnabled: () => false }), useVocabulary: () => ({ t: (_k: string, d: string) => d }) }));
 vi.mock('../../utils/formatters', () => ({ useInventoryFormatters: () => ({ formatDate: (d: string) => `D:${d}`, formatDateTime: (d: string) => `DT:${d}` }) }));
 
 import TransferDetailPage from './TransferDetailPage';

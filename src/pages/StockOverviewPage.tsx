@@ -243,6 +243,7 @@ const StockOverviewPage = () => {
 
     return (
         <ListPageTemplate trail={[]}
+            loading={isLoading && stockLevels.length === 0}
             title="Stock Overview"
             description="Real-time physical stock levels and valuation"
             headerSecondaryActions={[

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus } from 'lucide-react';
-import { Alert, Badge, Button, DataTable, EmptyState, ListPageTemplate, Pagination, Tabs } from '@so360/design-system';
+import { Alert, Badge, Button, DataTable, EmptyState, Grid, KpiCard, ListPageTemplate, Pagination, Tabs } from '@so360/design-system';
 import { clientAsnService, errorMessage, type AsnListResult, type AsnStatus, type ClientAsn } from '../../services/clientAsnService';
 import { useInventoryFormatters } from '../../utils/formatters';
 import { useOwnerNames } from '../../hooks/useOwnerNames';
@@ -43,11 +43,13 @@ const ClientAsnListPage = () => {
             description="Advance shipping notices from your clients, receipt against them and putaway to bins."
             count={total}
             primaryAction={newAsn}
-            kpis={result ? [
-                { id: 'expected-today', label: 'Expected today', value: result.summary.expected_today },
-                { id: 'receiving', label: 'Receiving', value: result.summary.receiving },
-                { id: 'variances', label: 'With variances', value: result.summary.with_variance },
-            ] : undefined}
+            kpis={result ? (
+                <Grid columns={3} gap="md">
+                    <KpiCard label="Expected today" value={result.summary.expected_today} />
+                    <KpiCard label="Receiving" value={result.summary.receiving} />
+                    <KpiCard label="With variances" value={result.summary.with_variance} />
+                </Grid>
+            ) : undefined}
             views={(
                 <Tabs
                     name="asn-status"

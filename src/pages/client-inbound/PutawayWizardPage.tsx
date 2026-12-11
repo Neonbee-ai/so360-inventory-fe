@@ -169,6 +169,7 @@ const PutawayWizardPage = () => {
                                 <TextField name="scan-code" label="Scan a pallet, item or bin" placeholder="Scan and press Enter"
                                     value={scanField.value} onChange={scanField.onChange} onKeyDown={scanField.onKeyDown} />
                             )}
+                            {error && <Alert variant="error">{error}</Alert>}
                             <DataTable
                                 columns={stockColumns}
                                 rows={rows}

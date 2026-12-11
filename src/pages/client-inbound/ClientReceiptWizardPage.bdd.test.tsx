@@ -20,6 +20,12 @@ const asn = (over: Record<string, unknown> = {}) => ({
     ...over,
 });
 
+// The wizard has Quantities, Tracking and Review steps: advance to Review, then confirm.
+const confirmReceipt = async () => {
+    for (let i = 0; i < 2; i++) fireEvent.click(await screen.findByRole('button', { name: /next/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /confirm receipt/i }));
+};
+
 beforeEach(() => { vi.clearAllMocks(); mockGet.mockResolvedValue(asn()); });
 
 describe('ClientReceiptWizardPage (Pulse c0783437)', () => {
@@ -32,7 +38,7 @@ describe('ClientReceiptWizardPage (Pulse c0783437)', () => {
         mockReceive.mockResolvedValue({ replayed: false, cross_dock: { status: 'not_applicable' }, asn: asn({ status: 'received' }) });
         render(<ClientReceiptWizardPage />);
         fireEvent.change(await screen.findByLabelText('Good quantity for Widget'), { target: { value: '10' } });
-        fireEvent.click(screen.getByRole('button', { name: /receive|book|confirm/i }));
+        await confirmReceipt();
         await waitFor(() => expect(mockReceive).toHaveBeenCalledTimes(1));
         const [id, key, lines] = mockReceive.mock.calls[0];
         expect(id).toBe('asn-1');
@@ -43,7 +49,7 @@ describe('ClientReceiptWizardPage (Pulse c0783437)', () => {
         mockReceive.mockRejectedValue(new Error('line 1 expects 10 (tolerance 0 pct), cannot receive 12 more'));
         render(<ClientReceiptWizardPage />);
         fireEvent.change(await screen.findByLabelText('Good quantity for Widget'), { target: { value: '12' } });
-        fireEvent.click(screen.getByRole('button', { name: /receive|book|confirm/i }));
+        await confirmReceipt();
         expect(await screen.findByText(/cannot receive 12 more/)).toBeInTheDocument();
         expect(mockNavigate).not.toHaveBeenCalled();
     });

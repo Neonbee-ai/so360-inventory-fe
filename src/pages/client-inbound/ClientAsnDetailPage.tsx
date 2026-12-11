@@ -80,7 +80,7 @@ const ClientAsnDetailPage = () => {
     const primaryAction =
         asn.status === 'draft' ? <Button onClick={submit} loading={busy}>Submit</Button>
         : asn.status === 'submitted' || asn.status === 'receiving' ? <Button onClick={() => navigate(`/client-inbound/${asn.id}/receive`)}>Receive</Button>
-        : needsOutbound ? <Button onClick={createOutbound} loading={busy}>Create outbound order</Button>
+        : needsOutbound ? <Button onClick={createOutbound} loading={busy}>Retry outbound order</Button>
         : asn.status === 'received' && !asn.is_cross_dock ? <Button onClick={() => navigate(`/client-inbound/putaway?asn=${asn.id}`)}>Put away</Button>
         : undefined;
     const overflowActions = [

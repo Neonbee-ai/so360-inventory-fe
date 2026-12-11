@@ -77,7 +77,8 @@ vi.mock('react-router-dom', () => ({
   useParams: () => ({}),
 }));
 
-vi.mock('@so360/shell-context', () => ({
+vi.mock('@so360/shell-context', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
   useShellBridge: () => ({
     currentOrg: { id: 'org-1' },
     accessToken: 'token-123',
