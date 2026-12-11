@@ -79,7 +79,7 @@ const vendor = (invoices: any[]) => ({
   purchase_orders: [], vendor_invoices: invoices,
 });
 
-beforeEach(() => { vi.clearAllMocks(); modalResult.value = null; });
+beforeEach(() => { vi.clearAllMocks(); mockCanVendorDetail.mockImplementation(() => true); modalResult.value = null; });
 
 describe('Given a vendor with invoices', () => {
   it('When one invoice has a pending bill and one never reached Accounting / Then the Accounting column says so', async () => {
@@ -133,13 +133,12 @@ describe('Given an invoice whose Accounting sync failed (Pulse aaf2b5d2)', () =>
     expect(screen.queryByText(/service key/i)).toBeNull();
   });
 
-  it('When the user cannot manage vendors / Then no Retry action shows', async () => {
-    mockCanVendorDetail.mockImplementation((a: string) => a !== 'suppliers.create');
+  it('When the user lacks vendor_invoices.create / Then no Retry action shows', async () => {
+    mockCanVendorDetail.mockImplementation((a: string) => a !== 'vendor_invoices.create');
     mockGetVendorDetail.mockResolvedValue(vendor([failed]));
     render(<VendorDetailPage />);
     expect(await screen.findByText('Sync failed')).toBeInTheDocument();
     expect(screen.queryByTestId('retry-accounting-i7')).toBeNull();
-    mockCanVendorDetail.mockImplementation(() => true);
   });
   it('When the failed state has last_attempt_at / Then the last attempt time shows', async () => {
     mockGetVendorDetail.mockResolvedValue(vendor([{ ...failed, metadata: { accounting: { sync_status: 'failed', bill_id: null, last_attempt_at: '2026-12-10T10:00:00Z', synced_at: '2026-12-01T00:00:00Z' } } }]));
@@ -154,10 +153,16 @@ describe('Given an invoice whose Accounting sync failed (Pulse aaf2b5d2)', () =>
   });
 
   it('When a sync is in progress / Then the row says Syncing, hides Retry and shows no last attempt', async () => {
-    mockGetVendorDetail.mockResolvedValue(vendor([{ ...failed, metadata: { accounting: { sync_status: 'in_progress', bill_id: null, last_attempt_at: '2026-12-10T10:00:00Z' } } }]));
+    mockGetVendorDetail.mockResolvedValue(vendor([{ ...failed, metadata: { accounting: { sync_status: 'in_progress', bill_id: null, last_attempt_at: new Date().toISOString() } } }]));
     render(<VendorDetailPage />);
     expect(await screen.findByText('Syncing…')).toBeInTheDocument();
     expect(screen.queryByTestId('retry-accounting-i7')).toBeNull();
     expect(screen.queryByText(/Last attempt/)).toBeNull();
+  });
+
+  it('When a sync has been in progress for over 60s (abandoned) / Then Retry shows again', async () => {
+    mockGetVendorDetail.mockResolvedValue(vendor([{ ...failed, metadata: { accounting: { sync_status: 'in_progress', bill_id: null, last_attempt_at: new Date(Date.now() - 120_000).toISOString() } } }]));
+    render(<VendorDetailPage />);
+    expect(await screen.findByTestId('retry-accounting-i7')).toBeInTheDocument();
   });
 });

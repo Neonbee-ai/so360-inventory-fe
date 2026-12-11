@@ -16,7 +16,7 @@ import { VendorActivitySection } from '../../components/vendors/VendorActivitySe
 import { useActivity, useShellBridge } from '@so360/shell-context';
 import { isVendorMasterEnabled, missingLabels } from '../../utils/vendorMaster';
 import { useInventoryFormatters } from '../../utils/formatters';
-import { accountingLabel, accountingNotice, accountingStateOf } from '../../utils/vendorInvoiceAccounting';
+import { accountingLabel, accountingNotice, accountingStateOf, canRetrySync } from '../../utils/vendorInvoiceAccounting';
 import { procurementService } from '../../services/procurementService';
 
 interface VendorDetail {
@@ -371,7 +371,7 @@ const VendorDetailPage = () => {
                                                             Last attempt {formatters.formatDateTime((state.last_attempt_at ?? state.synced_at) as string)}
                                                         </div>
                                                     )}
-                                                    {canManage && state?.sync_status === 'failed' && (
+                                                    {can('vendor_invoices.create') && canRetrySync(state) && (
                                                         <Button
                                                             variant="ghost"
                                                             size="sm"

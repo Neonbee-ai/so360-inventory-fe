@@ -22,6 +22,18 @@ const DETAIL_LABELS: Record<string, string> = {
 export const accountingStateOf = (invoice: any): AccountingSyncState | null =>
     invoice?.metadata?.accounting ?? invoice?.accounting ?? null;
 
+/** Server treats an in_progress claim older than this as abandoned (inventory-be isSyncInProgress). */
+export const SYNC_IN_PROGRESS_STALE_MS = 60_000;
+
+/** True when the invoice can be retried: failed, or stuck in_progress past the stale window. */
+export function canRetrySync(state: AccountingSyncState | null, nowMs: number = Date.now()): boolean {
+    if (!state) return false;
+    if (state.sync_status === 'failed') return true;
+    if (state.sync_status !== 'in_progress') return false;
+    const at = Date.parse(String(state.last_attempt_at ?? ''));
+    return !Number.isFinite(at) || nowMs - at > SYNC_IN_PROGRESS_STALE_MS;
+}
+
 /** Short status for the invoices table. */
 export function accountingLabel(state: AccountingSyncState | null): string {
     if (!state) return 'Not in Accounting';
