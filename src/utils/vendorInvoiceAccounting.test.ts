@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { accountingLabel, accountingNotice, accountingStateOf, userFacingSyncError } from './vendorInvoiceAccounting';
+import { accountingLabel, accountingNotice, accountingStateOf, userFacingSyncError, canRetrySync } from './vendorInvoiceAccounting';
 
 /** BDD: how the Accounting bill hand-off reads on the Vendor profile (Pulse a4e95994). */
 const synced = { sync_status: 'synced' as const, bill_id: 'b1', bill_number: 'INV-9', bill_status: 'pending' };
@@ -55,5 +55,20 @@ describe('Given a failed sync caused by credentials or connectivity (Pulse aaf2b
         expect(userFacingSyncError('Vendor is not mapped to a payable account')).toBe('Vendor is not mapped to a payable account');
         expect(userFacingSyncError(undefined)).toBeNull();
         expect(userFacingSyncError('Bill 512 already exists for this vendor')).toBe('Bill 512 already exists for this vendor');
+    });
+});
+
+describe('Given canRetrySync (Pulse aaf2b5d2)', () => {
+    const now = Date.parse('2026-12-11T10:00:00Z');
+    const st = (sync_status: any, last_attempt_at?: string) => ({ sync_status, bill_id: null, last_attempt_at } as any);
+    it('When failed / Then retry is allowed', () => expect(canRetrySync(st('failed'), now)).toBe(true));
+    it('When synced or no state / Then retry is not offered', () => {
+        expect(canRetrySync(st('synced'), now)).toBe(false);
+        expect(canRetrySync(null, now)).toBe(false);
+    });
+    it('When in progress for 30s / Then retry is not offered', () => expect(canRetrySync(st('in_progress', '2026-12-11T09:59:30Z'), now)).toBe(false));
+    it('When in progress for over 60s or with no timestamp / Then retry is allowed', () => {
+        expect(canRetrySync(st('in_progress', '2026-12-11T09:58:00Z'), now)).toBe(true);
+        expect(canRetrySync(st('in_progress'), now)).toBe(true);
     });
 });
