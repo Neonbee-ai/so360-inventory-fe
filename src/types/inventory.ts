@@ -224,6 +224,16 @@ export interface AgentOption {
     detail?: string;
 }
 
+/** Stock overview: a bare array (older BE) or a paged envelope. */
+export type StockOverviewResponse = StockBalance[] | { data?: StockBalance[]; total?: number };
+
+/** A Core customer partner that can own stock (3PL client). */
+export interface OwnerPartner {
+    id: string;
+    name: string;
+    email?: string | null;
+}
+
 export interface DeveloperOption {
     id: string;
     name: string;
@@ -363,6 +373,8 @@ export interface StockBalance {
     items: Item;
     warehouses: Warehouse;
     warehouse_locations?: { name: string };
+    /** Core partner that owns this stock; null/absent = the tenant's own stock. */
+    owner_customer_id?: string | null;
 }
 
 export interface StockMovement {
@@ -392,6 +404,7 @@ export interface StockMovement {
     transaction_date?: string | null;
     is_backdated?: boolean;
     created_by?: string | null;
+    owner_customer_id?: string | null;
 }
 
 export interface ItemAttributeDefinition {

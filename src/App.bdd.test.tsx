@@ -67,7 +67,23 @@ vi.mock('./pages/procurement/SupplierPerformancePage', () => ({ default: () => n
 vi.mock('./pages/procurement/ReconciliationPage', () => ({ default: () => null }));
 vi.mock('./pages/procurement/CoverageSettingsPage', () => ({ default: () => null }));
 
+vi.mock('./pages/transfers/TransferListPage', () => ({ default: () => null }));
+vi.mock('./pages/client-inbound/ClientAsnListPage', () => ({ default: () => null }));
+vi.mock('./pages/client-inbound/ClientAsnFormPage', () => ({ default: () => null }));
+vi.mock('./pages/client-inbound/ClientAsnDetailPage', () => ({ default: () => null }));
+vi.mock('./pages/client-inbound/ClientReceiptWizardPage', () => ({ default: () => null }));
+vi.mock('./pages/client-inbound/PutawayWizardPage', () => ({ default: () => null }));
+vi.mock('./pages/handling-units/HandlingUnitListPage', () => ({ default: () => null }));
+vi.mock('./pages/handling-units/HandlingUnitFormPage', () => ({ default: () => null }));
+vi.mock('./pages/handling-units/HandlingUnitDetailPage', () => ({ default: () => null }));
+vi.mock('./pages/transfers/TransferDetailPage', () => ({ default: () => null }));
+vi.mock('./pages/transfers/TransferFormPage', () => ({ default: () => null }));
+vi.mock('./pages/vendors/Vendor360Page', () => ({ default: () => null }));
+vi.mock('./pages/stock-counts/StockCountListPage', () => ({ default: () => null }));
+vi.mock('./pages/stock-counts/StockCountDetailPage', () => ({ default: () => null }));
+
 vi.mock('react-router-dom', () => ({
+  useSearchParams: () => [new URLSearchParams(), vi.fn()],
   Routes: ({ children }: any) => <div data-testid="routes">{children}</div>,
   Route: ({ element }: any) => element || null,
   Navigate: ({ to }: any) => <div data-testid="navigate-to">{to}</div>,
@@ -77,7 +93,8 @@ vi.mock('react-router-dom', () => ({
   useParams: () => ({}),
 }));
 
-vi.mock('@so360/shell-context', () => ({
+vi.mock('@so360/shell-context', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
   useShellBridge: () => ({
     currentOrg: { id: 'org-1' },
     accessToken: 'token-123',
