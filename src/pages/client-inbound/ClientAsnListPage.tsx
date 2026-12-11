@@ -65,7 +65,7 @@ const ClientAsnListPage = () => {
             loadingColumns={7}
             isEmpty={!loading && !error && rows.length === 0}
             empty={<EmptyState title={search ? 'No ASNs match this search.' : 'No ASNs in this stage.'} action={{ label: 'New ASN', onClick: () => navigate('/client-inbound/new') }} />}
-            banner={error ? <Alert variant="error">{error} <Button variant="ghost" size="sm" onClick={() => setReloadKey((k) => k + 1)}>Retry</Button></Alert> : undefined}
+            notice={error ? <Alert variant="error">{error} <Button variant="ghost" size="sm" onClick={() => setReloadKey((k) => k + 1)}>Retry</Button></Alert> : undefined}
             pagination={total > PAGE_SIZE ? (
                 <Pagination currentPage={page} totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))} totalItems={total} pageSize={PAGE_SIZE} onPageChange={setPage} />
             ) : undefined}

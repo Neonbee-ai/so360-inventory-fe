@@ -174,6 +174,6 @@ describe('StockOverviewPage owner filter and column', () => {
     h.ownerOn = true;
     inv.getStockOverview.mockReturnValue(new Promise(() => {}) as never);
     renderPage();
-    expect(document.querySelector('[data-template="list"]')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByTestId('datatable-loading')).toBeInTheDocument();
   });
 });

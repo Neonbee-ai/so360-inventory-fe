@@ -70,6 +70,7 @@ vi.mock('./pages/procurement/ReconciliationPage', () => ({ default: () => null }
 vi.mock('./pages/procurement/CoverageSettingsPage', () => ({ default: () => null }));
 
 vi.mock('react-router-dom', () => ({
+  useSearchParams: () => [new URLSearchParams(), vi.fn()],
   Routes: ({ children }: any) => <div data-testid="routes">{children}</div>,
   Route: ({ element }: any) => element || null,
   Navigate: ({ to }: any) => <div data-testid="navigate-to">{to}</div>,

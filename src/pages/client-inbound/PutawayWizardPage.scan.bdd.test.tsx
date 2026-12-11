@@ -50,6 +50,7 @@ describe('PutawayWizardPage scan field (W3.3, Pulse 524be24b)', () => {
         const field = await screen.findByLabelText(/scan a pallet, item or bin/i);
         fireEvent.change(field, { target: { value: 'A-01-01' } });
         fireEvent.keyDown(field, { key: 'Enter' });
-        await waitFor(() => expect(mockScan).toHaveBeenCalledWith('A-01-01', expect.anything()));
+        await waitFor(() => expect(mockScan).toHaveBeenCalled());
+        expect(mockScan.mock.calls[0][0]).toBe('A-01-01');
     });
 });

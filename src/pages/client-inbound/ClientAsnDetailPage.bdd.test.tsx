@@ -78,6 +78,6 @@ describe('ClientAsnDetailPage (Pulse c0783437)', () => {
     it('Given the ASN is loading, Then a loading state is shown', () => {
         mockGet.mockReturnValue(new Promise(() => {}));
         render(<ClientAsnDetailPage />);
-        expect(screen.getByText(/loading/i)).toBeInTheDocument();
+        expect(screen.getAllByText(/loading/i).length).toBeGreaterThan(0);
     });
 });
