@@ -17,6 +17,11 @@ vi.mock('../../services/vendorService', () => ({
   },
 }));
 
+const mockRetry = vi.hoisted(() => vi.fn());
+vi.mock('../../services/procurementService', () => ({
+  procurementService: { retryVendorInvoiceAccounting: (...args: any[]) => mockRetry(...args) },
+}));
+
 vi.mock('react-router-dom', () => ({
   useParams: () => ({ id: 'vendor-1' }),
   useNavigate: () => mockNavigate,
@@ -74,7 +79,7 @@ const vendor = (invoices: any[]) => ({
   purchase_orders: [], vendor_invoices: invoices,
 });
 
-beforeEach(() => { vi.clearAllMocks(); modalResult.value = null; });
+beforeEach(() => { vi.clearAllMocks(); mockCanVendorDetail.mockImplementation(() => true); modalResult.value = null; });
 
 describe('Given a vendor with invoices', () => {
   it('When one invoice has a pending bill and one never reached Accounting / Then the Accounting column says so', async () => {
@@ -95,5 +100,79 @@ describe('Given a vendor with invoices', () => {
     fireEvent.click(screen.getByText('finish-invoice'));
     expect(await screen.findByText(/Bill INV-9 was saved as a draft in Accounting → Bills\. Before approval an accountant needs to add: GST \/ tax code\./)).toBeInTheDocument();
     await waitFor(() => expect(mockGetVendorDetail).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('Given an invoice whose Accounting sync failed (Pulse aaf2b5d2)', () => {
+  const failed = { id: 'i7', invoice_number: 'INV-TP-007', status: 'pending_verification', total_amount: 13736, metadata: { accounting: { sync_status: 'failed', bill_id: null, error: 'Invalid internal service key' } } };
+
+  it('When the page loads / Then a Retry action shows only for the failed invoice', async () => {
+    mockGetVendorDetail.mockResolvedValue(vendor([failed, { id: 'i1', invoice_number: 'INV-1', status: 'pending_verification', total_amount: 10, metadata: { accounting: { sync_status: 'synced', bill_id: 'b1', bill_status: 'pending' } } }]));
+    render(<VendorDetailPage />);
+    expect(await screen.findByTestId('retry-accounting-i7')).toBeInTheDocument();
+    expect(screen.queryByTestId('retry-accounting-i1')).toBeNull();
+  });
+
+  it('When Retry succeeds / Then the invoice id is retried once, a success notice shows and the vendor reloads', async () => {
+    mockGetVendorDetail.mockResolvedValue(vendor([failed]));
+    mockRetry.mockResolvedValue({ sync_status: 'synced', bill_id: 'b7', bill_number: 'INV-TP-007', bill_status: 'pending' });
+    render(<VendorDetailPage />);
+    fireEvent.click(await screen.findByTestId('retry-accounting-i7'));
+    expect(await screen.findByText(/Bill INV-TP-007 is in Accounting → Bills, pending approval/)).toBeInTheDocument();
+    expect(mockRetry).toHaveBeenCalledTimes(1);
+    expect(mockRetry).toHaveBeenCalledWith('i7');
+    await waitFor(() => expect(mockGetVendorDetail).toHaveBeenCalledTimes(2));
+  });
+
+  it('When Retry fails again on credentials / Then the notice hides the service-key detail', async () => {
+    mockGetVendorDetail.mockResolvedValue(vendor([failed]));
+    mockRetry.mockResolvedValue({ sync_status: 'failed', bill_id: null, error: 'Invalid internal service key' });
+    render(<VendorDetailPage />);
+    fireEvent.click(await screen.findByTestId('retry-accounting-i7'));
+    expect(await screen.findByText(/contact your administrator/)).toBeInTheDocument();
+    expect(screen.queryByText(/service key/i)).toBeNull();
+  });
+
+  it('When the Retry request itself fails / Then the generic failed notice shows, the vendor reloads and Retry is available again', async () => {
+    mockGetVendorDetail.mockResolvedValue(vendor([failed]));
+    mockRetry.mockRejectedValue(new Error('network down'));
+    render(<VendorDetailPage />);
+    fireEvent.click(await screen.findByTestId('retry-accounting-i7'));
+    expect(await screen.findByText(/Accounting could not create its bill\. Retry from the invoice/)).toBeInTheDocument();
+    await waitFor(() => expect(mockGetVendorDetail).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByTestId('retry-accounting-i7')).not.toBeDisabled());
+  });
+
+  it('When the user lacks vendor_invoices.create / Then no Retry action shows', async () => {
+    mockCanVendorDetail.mockImplementation((a: string) => a !== 'vendor_invoices.create');
+    mockGetVendorDetail.mockResolvedValue(vendor([failed]));
+    render(<VendorDetailPage />);
+    expect(await screen.findByText('Sync failed')).toBeInTheDocument();
+    expect(screen.queryByTestId('retry-accounting-i7')).toBeNull();
+  });
+  it('When the failed state has last_attempt_at / Then the last attempt time shows', async () => {
+    mockGetVendorDetail.mockResolvedValue(vendor([{ ...failed, metadata: { accounting: { sync_status: 'failed', bill_id: null, last_attempt_at: '2026-12-10T10:00:00Z', synced_at: '2026-12-01T00:00:00Z' } } }]));
+    render(<VendorDetailPage />);
+    expect(await screen.findByText('Last attempt 2026-12-10T10:00:00Z')).toBeInTheDocument();
+  });
+
+  it('When the failed state only has synced_at / Then the last attempt falls back to it', async () => {
+    mockGetVendorDetail.mockResolvedValue(vendor([{ ...failed, metadata: { accounting: { sync_status: 'failed', bill_id: null, synced_at: '2026-12-01T00:00:00Z' } } }]));
+    render(<VendorDetailPage />);
+    expect(await screen.findByText('Last attempt 2026-12-01T00:00:00Z')).toBeInTheDocument();
+  });
+
+  it('When a sync is in progress / Then the row says Syncing, hides Retry and shows no last attempt', async () => {
+    mockGetVendorDetail.mockResolvedValue(vendor([{ ...failed, metadata: { accounting: { sync_status: 'in_progress', bill_id: null, last_attempt_at: new Date().toISOString() } } }]));
+    render(<VendorDetailPage />);
+    expect(await screen.findByText('Syncing…')).toBeInTheDocument();
+    expect(screen.queryByTestId('retry-accounting-i7')).toBeNull();
+    expect(screen.queryByText(/Last attempt/)).toBeNull();
+  });
+
+  it('When a sync has been in progress for over 60s (abandoned) / Then Retry shows again', async () => {
+    mockGetVendorDetail.mockResolvedValue(vendor([{ ...failed, metadata: { accounting: { sync_status: 'in_progress', bill_id: null, last_attempt_at: new Date(Date.now() - 120_000).toISOString() } } }]));
+    render(<VendorDetailPage />);
+    expect(await screen.findByTestId('retry-accounting-i7')).toBeInTheDocument();
   });
 });

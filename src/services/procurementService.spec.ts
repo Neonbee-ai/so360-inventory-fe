@@ -49,6 +49,18 @@ describe('procurementService', () => {
     });
   });
 
+  describe('Given retryVendorInvoiceAccounting (Pulse aaf2b5d2)', () => {
+    it('When called with an invoice id / Then POSTs an empty body to its sync-accounting route with the id encoded', async () => {
+      mockFetch.mockReturnValue(jsonOk({ sync_status: 'synced' }));
+      const out = await procurementService.retryVendorInvoiceAccounting('inv/1');
+      const [url, opts] = mockFetch.mock.calls[0];
+      expect(url).toContain('/v1/procurement/vendor-invoices/inv%2F1/sync-accounting');
+      expect(opts.method).toBe('POST');
+      expect(JSON.parse(opts.body)).toEqual({});
+      expect(out).toEqual({ sync_status: 'synced' });
+    });
+  });
+
   describe('Given getPRDetail', () => {
     it('When called with id / Then fetches PR detail', async () => {
       mockFetch.mockReturnValue(jsonOk({ id: 'pr1', status: 'pending' }));
