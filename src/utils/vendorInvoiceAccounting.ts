@@ -34,7 +34,7 @@ export function accountingLabel(state: AccountingSyncState | null): string {
  * invoice. They mean nothing to the user and must not leak auth details
  * (Pulse aaf2b5d2); the server log keeps the technical cause.
  */
-const TECHNICAL_ERROR = /internal service key|internal key|unauthori[sz]ed|forbidden|\b40[13]\b|\b5\d\d\b|token|could not be reached|fetch failed|ECONN|ETIMEDOUT|timeout/i;
+const TECHNICAL_ERROR = /internal service key|internal key|unauthori[sz]ed|forbidden|HTTP (?:401|403|5\d\d)\b|invalid token|jwt|could not be reached|fetch failed|ECONN|ETIMEDOUT|timed? ?out/i;
 
 /** The reason shown to the user for a failed sync, or null when it is technical. */
 export function userFacingSyncError(error?: string | null): string | null {
