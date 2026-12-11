@@ -19,6 +19,10 @@ describe('Given a vendor invoice', () => {
         expect(accountingLabel({ ...synced, sync_status: 'needs_accounting_details' })).toBe('Bill draft — needs details');
         expect(accountingLabel({ ...synced, sync_status: 'failed' })).toBe('Sync failed');
     });
+    it('When a sync is in progress / Then the label says Syncing and the notice asks to check again', () => {
+        expect(accountingLabel({ ...synced, sync_status: 'in_progress' })).toBe('Syncing…');
+        expect(accountingNotice({ ...synced, sync_status: 'in_progress' })).toMatchObject({ variant: 'warning', message: expect.stringMatching(/still creating the bill/) });
+    });
     it('When the bill was created / Then the notice names it and says the journal posts on approval', () => {
         expect(accountingNotice(synced)).toEqual({
             variant: 'success',

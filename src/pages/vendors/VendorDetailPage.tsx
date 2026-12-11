@@ -366,6 +366,11 @@ const VendorDetailPage = () => {
                                             return (
                                                 <>
                                                     <StatusBadge status={accountingLabel(state)} />
+                                                    {state?.sync_status === 'failed' && (state.last_attempt_at ?? state.synced_at) && (
+                                                        <div className="text-fg-muted text-nb-sm" data-testid={`last-attempt-${inv.id}`}>
+                                                            Last attempt {formatters.formatDateTime((state.last_attempt_at ?? state.synced_at) as string)}
+                                                        </div>
+                                                    )}
                                                     {canManage && state?.sync_status === 'failed' && (
                                                         <Button
                                                             variant="ghost"

@@ -141,4 +141,23 @@ describe('Given an invoice whose Accounting sync failed (Pulse aaf2b5d2)', () =>
     expect(screen.queryByTestId('retry-accounting-i7')).toBeNull();
     mockCanVendorDetail.mockImplementation(() => true);
   });
+  it('When the failed state has last_attempt_at / Then the last attempt time shows', async () => {
+    mockGetVendorDetail.mockResolvedValue(vendor([{ ...failed, metadata: { accounting: { sync_status: 'failed', bill_id: null, last_attempt_at: '2026-12-10T10:00:00Z', synced_at: '2026-12-01T00:00:00Z' } } }]));
+    render(<VendorDetailPage />);
+    expect(await screen.findByText('Last attempt 2026-12-10T10:00:00Z')).toBeInTheDocument();
+  });
+
+  it('When the failed state only has synced_at / Then the last attempt falls back to it', async () => {
+    mockGetVendorDetail.mockResolvedValue(vendor([{ ...failed, metadata: { accounting: { sync_status: 'failed', bill_id: null, synced_at: '2026-12-01T00:00:00Z' } } }]));
+    render(<VendorDetailPage />);
+    expect(await screen.findByText('Last attempt 2026-12-01T00:00:00Z')).toBeInTheDocument();
+  });
+
+  it('When a sync is in progress / Then the row says Syncing, hides Retry and shows no last attempt', async () => {
+    mockGetVendorDetail.mockResolvedValue(vendor([{ ...failed, metadata: { accounting: { sync_status: 'in_progress', bill_id: null, last_attempt_at: '2026-12-10T10:00:00Z' } } }]));
+    render(<VendorDetailPage />);
+    expect(await screen.findByText('Syncing…')).toBeInTheDocument();
+    expect(screen.queryByTestId('retry-accounting-i7')).toBeNull();
+    expect(screen.queryByText(/Last attempt/)).toBeNull();
+  });
 });

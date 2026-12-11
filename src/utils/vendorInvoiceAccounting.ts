@@ -4,12 +4,14 @@
  * `vendor_invoices.metadata.accounting`.
  */
 export interface AccountingSyncState {
-    sync_status: 'synced' | 'needs_accounting_details' | 'failed';
+    sync_status: 'synced' | 'needs_accounting_details' | 'failed' | 'in_progress';
     bill_id: string | null;
     bill_number: string | null;
     bill_status: string | null;
     needs_accounting_details?: string[];
     error?: string | null;
+    synced_at?: string | null;
+    last_attempt_at?: string | null;
 }
 
 const DETAIL_LABELS: Record<string, string> = {
@@ -23,6 +25,7 @@ export const accountingStateOf = (invoice: any): AccountingSyncState | null =>
 /** Short status for the invoices table. */
 export function accountingLabel(state: AccountingSyncState | null): string {
     if (!state) return 'Not in Accounting';
+    if (state.sync_status === 'in_progress') return 'Syncing…';
     if (state.sync_status === 'failed') return 'Sync failed';
     if (state.sync_status === 'needs_accounting_details') return 'Bill draft — needs details';
     if (state.bill_status === 'approved' || state.bill_status === 'paid' || state.bill_status === 'partially_paid') return 'Bill posted';
@@ -54,6 +57,9 @@ export function accountingNotice(state: AccountingSyncState | null): { variant: 
                     : 'The invoice was saved, but Accounting could not create its bill. Retry from the invoice, or contact your administrator if it keeps failing.';
             })(),
         };
+    }
+    if (state.sync_status === 'in_progress') {
+        return { variant: 'warning', message: 'Accounting is still creating the bill. Check again in a minute.' };
     }
     const ref = state.bill_number ? `Bill ${state.bill_number}` : 'The bill';
     if (state.sync_status === 'needs_accounting_details') {
