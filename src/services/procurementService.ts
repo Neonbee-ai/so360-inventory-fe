@@ -266,6 +266,14 @@ class ProcurementService {
         });
     }
 
+    /** Retry the Accounting bill for a saved vendor invoice (idempotent server-side, Pulse aaf2b5d2). */
+    async retryVendorInvoiceAccounting(invoiceId: string) {
+        return this.request(`/vendor-invoices/${encodeURIComponent(invoiceId)}/sync-accounting`, {
+            method: 'POST',
+            body: JSON.stringify({}),
+        });
+    }
+
     // Analytics
     async getAnalytics() {
         return this.request(`/analytics/${inventoryService.getOrgId()}`);

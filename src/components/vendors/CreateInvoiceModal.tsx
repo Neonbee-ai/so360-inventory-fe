@@ -20,8 +20,8 @@ export const BILL_ROUND_OFF_FLAG = 'action:accounting:bills:round_off';
 
 /**
  * Validate the signed round-off against the pre-round total. Mirrors the
- * server rule: at most 2 decimals, |round off| ≤ max(1, 1% of the total), and
- * the final payable can never go below zero. Returns an error message or null.
+ * server rule (Pulse aaf2b5d2): at most 2 decimals, any sign and size (no %
+ * cap), and the final payable can never go below zero. Returns an error message or null.
  * Input comes from Comb CurrencyInput (number | null; null = no round off).
  */
 export function roundOffError(value: number | null, preRoundTotal: number): string | null {
@@ -30,8 +30,6 @@ export function roundOffError(value: number | null, preRoundTotal: number): stri
         return 'Round off must be a number with at most 2 decimals';
     }
     const ro = round2(value);
-    const cap = Math.max(1, round2(Math.abs(preRoundTotal) * 0.01));
-    if (Math.abs(ro) > cap) return `Round off can be at most ${cap} in either direction`;
     if (round2(preRoundTotal + ro) < 0) return 'Final payable amount cannot be negative';
     return null;
 }
