@@ -197,7 +197,10 @@ export const FormPageTemplate = (p: any) =>
     React.createElement('header', { 'data-slot': 'header' }, React.createElement(Trail, p), React.createElement('h1', null, p.title), p.description ? React.createElement('p', null, p.description) : null),
     p.loading ? Skeleton.Form({ announce: false, 'data-slot': 'loading' }) : [
       (p.sections ?? []).map((sec: any) => React.createElement('section', { key: sec.id, 'data-slot': 'section' }, React.createElement('h2', null, sec.title), sec.content)),
-      p.children],
+      // like the real template: a `formId` wraps the body in that <form>, so submit buttons with form={formId} work
+      p.formId
+        ? React.createElement('form', { id: p.formId, onSubmit: (e: any) => { e.preventDefault(); p.onSubmit?.(e); } }, p.children)
+        : p.children],
     React.createElement('footer', { 'data-slot': 'footer' }, p.destructiveAction,
       p.onCancel ? React.createElement('button', { type: 'button', onClick: p.onCancel }, p.cancelLabel ?? 'Cancel') : null, p.secondaryAction, p.primaryAction));
 export const EmptyState = ({ title, description, action }: any) =>
@@ -374,6 +377,9 @@ export const DateTimePicker = ({ label, hint: _h, error, name, onChange, default
 // ---- Comb layout primitives: passthrough wrappers carrying data-testid / className ----
 const passthrough = (defaultTestId: string, tag = 'div') => ({ children, className, 'data-testid': testId, as, ...rest }: any) =>
   React.createElement(as || tag, { className, 'data-testid': testId ?? defaultTestId, ...(rest['aria-label'] ? { 'aria-label': rest['aria-label'] } : {}) }, children);
+/** Comb Text stand-in: renders its children in a span (or `as`), keeping className / data-testid. */
+export const Text = ({ children, className, as, 'data-testid': testId }: any) =>
+  React.createElement(as || 'span', { className, 'data-testid': testId }, children);
 export const GridItem = passthrough('grid-item');
 export const Grid: any = passthrough('grid');
 Grid.Item = GridItem;

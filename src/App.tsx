@@ -10,6 +10,17 @@ const StockLocationsPage = lazy(() => import('./pages/StockLocationsPage'));
 const WarehouseDetailPage = lazy(() => import('./pages/WarehouseDetailPage'));
 const StockOverviewPage = lazy(() => import('./pages/StockOverviewPage'));
 const StockMovementRegisterPage = lazy(() => import('./pages/StockMovementRegisterPage'));
+const TransferListPage = lazy(() => import('./pages/transfers/TransferListPage'));
+const ClientAsnListPage = lazy(() => import('./pages/client-inbound/ClientAsnListPage'));
+const ClientAsnFormPage = lazy(() => import('./pages/client-inbound/ClientAsnFormPage'));
+const ClientAsnDetailPage = lazy(() => import('./pages/client-inbound/ClientAsnDetailPage'));
+const ClientReceiptWizardPage = lazy(() => import('./pages/client-inbound/ClientReceiptWizardPage'));
+const PutawayWizardPage = lazy(() => import('./pages/client-inbound/PutawayWizardPage'));
+const HandlingUnitListPage = lazy(() => import('./pages/handling-units/HandlingUnitListPage'));
+const HandlingUnitFormPage = lazy(() => import('./pages/handling-units/HandlingUnitFormPage'));
+const HandlingUnitDetailPage = lazy(() => import('./pages/handling-units/HandlingUnitDetailPage'));
+const TransferDetailPage = lazy(() => import('./pages/transfers/TransferDetailPage'));
+const TransferFormPage = lazy(() => import('./pages/transfers/TransferFormPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const ProductTypeSettingsPage = lazy(() => import('./pages/settings/ProductTypeSettingsPage'));
 const PRListPage = lazy(() => import('./pages/procurement/PRListPage'));
@@ -62,6 +73,8 @@ const SupplierPerformancePage = lazy(() => import('./pages/procurement/SupplierP
 const ReconciliationPage = lazy(() => import('./pages/procurement/ReconciliationPage'));
 const CoverageSettingsPage = lazy(() => import('./pages/procurement/CoverageSettingsPage'));
 const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
+const StockCountListPage = lazy(() => import('./pages/stock-counts/StockCountListPage'));
+const StockCountDetailPage = lazy(() => import('./pages/stock-counts/StockCountDetailPage'));
 const BulkImportPage = lazy(() => import('./pages/bulk-import/BulkImportPage'));
 
 
@@ -113,6 +126,16 @@ const FeatureGate = ({ flagKey, children }: { flagKey: string; children: React.R
             {children}
         </FeatureRoute>
     );
+};
+
+// Two-step transfers: render only when the in-transit flag is enabled and the user may view stock;
+// otherwise the caller's fallback (the legacy movements redirect) keeps today's behaviour.
+const TransitRoute = ({ fallback, children }: { fallback: React.ReactNode; children: React.ReactNode }) => {
+    const shell = useShellBridge();
+    const state = (shell as any)?.getFeatureState ? (shell as any).getFeatureState('submodule:inventory:transfer_in_transit') : 'hidden';
+    if (shell?.effectiveFlagsLoaded === false) return null;
+    if (state !== 'enabled') return <>{fallback}</>;
+    return <PermissionGuard permission="stock.view">{children}</PermissionGuard>;
 };
 
 // Guards a route on the signed-in user's ROLE PERMISSIONS — the page-level
@@ -229,12 +252,27 @@ const App = () => {
                 <Route path="locations" element={<PermissionGuard permission="warehouses.read"><FeatureGate flagKey="submodule:inventory:warehouses"><StockLocationsPage /></FeatureGate></PermissionGuard>} />
                 <Route path="warehouses/:id" element={<PermissionGuard permission="warehouses.read"><WarehouseDetailPage /></PermissionGuard>} />
                 <Route path="overview" element={<PermissionGuard permission="stock.view"><StockOverviewPage /></PermissionGuard>} />
+                <Route path="stock-counts" element={<PermissionGuard permission="stockcounts.read"><FeatureGate flagKey="submodule:inventory:stock_count"><StockCountListPage /></FeatureGate></PermissionGuard>} />
+                <Route path="stock-counts/:id" element={<PermissionGuard permission="stockcounts.read"><FeatureGate flagKey="submodule:inventory:stock_count"><StockCountDetailPage /></FeatureGate></PermissionGuard>} />
                 <Route path="serials" element={<PermissionGuard permission="items.read"><FeatureGate flagKey="submodule:inventory:serial_tracking"><SerialRegisterPage /></FeatureGate></PermissionGuard>} />
                 <Route path="movements" element={<PermissionGuard permission="stock.view"><StockMovementRegisterPage /></PermissionGuard>} />
                 {/* Legacy paths kept as redirects — notification actionUrls and
                     bookmarks still point at /adjustments and /transfers. */}
                 <Route path="adjustments" element={<Navigate to="../movements?type=adjustment" replace />} />
-                <Route path="transfers" element={<Navigate to="../movements?type=transfer" replace />} />
+                {/* Two-step transfers (flag submodule:inventory:transfer_in_transit). Flag off: legacy redirect. */}
+                <Route path="transfers" element={<TransitRoute fallback={<Navigate to="../movements?type=transfer" replace />}><TransferListPage /></TransitRoute>} />
+                <Route path="transfers/new" element={<TransitRoute fallback={<Navigate to="../movements?type=transfer" replace />}><PermissionGuard permission="stock.transfer"><TransferFormPage /></PermissionGuard></TransitRoute>} />
+                <Route path="transfers/:id" element={<TransitRoute fallback={<Navigate to="../movements?type=transfer" replace />}><TransferDetailPage /></TransitRoute>} />
+                {/* Client inbound (flag submodule:inventory:client_inbound): ASN, receipt, putaway, cross-dock. */}
+                <Route path="client-inbound" element={<PermissionGuard permission="stock.view"><FeatureGate flagKey="submodule:inventory:client_inbound"><ClientAsnListPage /></FeatureGate></PermissionGuard>} />
+                <Route path="client-inbound/new" element={<PermissionGuard permission="stock.receive"><FeatureGate flagKey="submodule:inventory:client_inbound"><ClientAsnFormPage /></FeatureGate></PermissionGuard>} />
+                <Route path="client-inbound/putaway" element={<PermissionGuard permission="stock.transfer"><FeatureGate flagKey="submodule:inventory:client_inbound"><PutawayWizardPage /></FeatureGate></PermissionGuard>} />
+                <Route path="client-inbound/:id" element={<PermissionGuard permission="stock.view"><FeatureGate flagKey="submodule:inventory:client_inbound"><ClientAsnDetailPage /></FeatureGate></PermissionGuard>} />
+                <Route path="client-inbound/:id/receive" element={<PermissionGuard permission="stock.receive"><FeatureGate flagKey="submodule:inventory:client_inbound"><ClientReceiptWizardPage /></FeatureGate></PermissionGuard>} />
+                {/* Handling units (flag submodule:inventory:handling_units): pallets and cartons, nesting, scan, put away. */}
+                <Route path="handling-units" element={<PermissionGuard permission="stock.view"><FeatureGate flagKey="submodule:inventory:handling_units"><HandlingUnitListPage /></FeatureGate></PermissionGuard>} />
+                <Route path="handling-units/new" element={<PermissionGuard permission="stock.receive"><FeatureGate flagKey="submodule:inventory:handling_units"><HandlingUnitFormPage /></FeatureGate></PermissionGuard>} />
+                <Route path="handling-units/:id" element={<PermissionGuard permission="stock.view"><FeatureGate flagKey="submodule:inventory:handling_units"><HandlingUnitDetailPage /></FeatureGate></PermissionGuard>} />
                 <Route path="settings" element={<PermissionGuard permission={['items.update', 'warehouses.update']}><SettingsPage /></PermissionGuard>} />
                 <Route path="settings/coverage" element={<PermissionGuard permission="items.update"><FeatureGate flagKey="submodule:inventory:demand_coverage"><CoverageSettingsPage /></FeatureGate></PermissionGuard>} />
                 <Route path="settings/evaluation" element={<PermissionGuard permission="items.update"><FeatureGate flagKey="submodule:inventory:sourcing_evaluation"><EvaluationSettingsPage /></FeatureGate></PermissionGuard>} />

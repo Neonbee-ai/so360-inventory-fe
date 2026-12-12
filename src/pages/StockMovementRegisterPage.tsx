@@ -10,6 +10,9 @@ import { useAuth } from '../hooks/useAuth';
 import { useActivity, useShellBridge } from '@so360/shell-context';
 import { useInventoryFormatters } from '../utils/formatters';
 import { optional, validateReference } from '../utils/validators';
+import { OwnerSelect } from '../components/owner/OwnerSelect';
+import { useOwnerNames } from '../hooks/useOwnerNames';
+import { isClientOwnedStockEnabled, ownerBody, ownerLabel, ownerOf } from '../utils/clientOwnedStock';
 import { isSerialTrackingEnabled, validateSerialSelection } from '../utils/serials';
 import { SerialPicker } from '../components/serials/SerialPicker';
 import {
@@ -127,6 +130,8 @@ const emptyForm = () => ({
     source_ref_id: '',
     source_label: '',
     remarks: '',
+    /** '' / 'own' = the tenant's stock; otherwise a Core partner id (client-owned stock). */
+    owner: '',
 });
 
 /** Debounced typeahead over the item master. */
@@ -223,6 +228,7 @@ const StockMovementRegisterPage = () => {
     const { can } = useAuth();
     const { recordActivity } = useActivity();
     const shell = useShellBridge();
+    const ownerEnabled = isClientOwnedStockEnabled(shell);
     const formatters = useInventoryFormatters();
     const adjustStockState = (shell?.permissionsLoaded === true && (shell?.hasPermission?.('stock.adjust') ?? false))
         ? ((shell as any)?.getFeatureState
@@ -260,10 +266,12 @@ const StockMovementRegisterPage = () => {
         project_id: '',
         work_order_id: '',
         source_type: '',
+        owner: '',
         date_from: '',
         date_to: '',
     });
 
+    const ownerNames = useOwnerNames([...movements.map((m) => m.owner_customer_id), filters.owner], ownerEnabled);
     const [form, setForm] = useState(emptyForm());
     const [selectedItem, setSelectedItem] = useState<Item | null>(null);
     const [currentBalance, setCurrentBalance] = useState<number | null>(null);
@@ -517,6 +525,7 @@ const StockMovementRegisterPage = () => {
                     from_warehouse_id: form.warehouse_id,
                     to_warehouse_id: form.to_warehouse_id,
                     quantity: Math.abs(quantityNum),
+                    ...(ownerEnabled ? ownerBody(form.owner) : {}),
                     ...allocation,
                 });
             } else {
@@ -527,6 +536,7 @@ const StockMovementRegisterPage = () => {
                     reason_code: form.reason_code,
                     transaction_type: form.transaction_type,
                     ...(needsSerials ? { serial_numbers: pickedSerials } : {}),
+                    ...(ownerEnabled ? ownerBody(form.owner) : {}),
                     ...allocation,
                 });
             }
@@ -611,6 +621,11 @@ const StockMovementRegisterPage = () => {
                 </div>
             ),
         },
+        ...(ownerEnabled ? [{
+            key: 'owner',
+            header: 'Owner',
+            render: (m: StockMovement) => ownerLabel(ownerOf(m), ownerNames),
+        }] : []),
         {
             key: 'warehouse',
             header: 'Warehouse',
@@ -733,7 +748,7 @@ const StockMovementRegisterPage = () => {
     const clearFilters = () =>
         setFilters({
             movement_type: '', reference_number: '', warehouse_id: '', project_id: '',
-            work_order_id: '', source_type: '', date_from: '', date_to: '',
+            work_order_id: '', source_type: '', owner: '', date_from: '', date_to: '',
         });
 
     const typeOptions: { value: TransactionType; label: string; icon: any }[] = [
@@ -802,6 +817,13 @@ const StockMovementRegisterPage = () => {
                         ),
                     },
                     { key: 'warehouse_id', label: 'Warehouse', type: 'select', options: warehouseOptions },
+                    ...(ownerEnabled ? [{
+                        key: 'owner', label: 'Owner', type: 'custom' as const,
+                        render: (v: unknown, set: (n: string | null) => void) => (
+                            <OwnerSelect name="filter-owner" value={typeof v === 'string' ? v : ''} onChange={(o) => set(o || null)} />
+                        ),
+                        formatValue: (v: unknown) => (typeof v === 'string' ? ownerLabel(v, ownerNames) : ''),
+                    }] : []),
                     { key: 'source_type', label: 'Source', type: 'select', options: SOURCE_TYPES.map((s) => ({ value: s.value, label: s.label })) },
                     { key: 'project_id', label: 'Project', type: 'select', options: projects.map((p) => ({ value: p.id, label: p.title || p.name })) },
                     { key: 'work_order_id', label: 'Work Order', type: 'select', options: workOrders.map((w) => ({ value: w.id, label: w.code || w.id })) },
@@ -935,6 +957,15 @@ const StockMovementRegisterPage = () => {
                                 />
                                 <FieldError field="warehouse" />
                             </div>
+                            {ownerEnabled && (
+                                <OwnerSelect
+                                    name="stock-owner"
+                                    label="Stock owner"
+                                    hint="Leave as own stock unless this is a client's goods."
+                                    value={form.owner}
+                                    onChange={(o) => setForm({ ...form, owner: o })}
+                                />
+                            )}
                             {form.transaction_type === 'transfer' && (
                                 <div>
                                     <Select
