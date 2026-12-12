@@ -82,6 +82,7 @@ interface EditFormData {
     cost_center_id: string;
     default_warehouse_id: string;
     is_online_visible: boolean;
+    hidden_on_channels: string[];
     available_on_ecommerce: boolean;
     show_stock: boolean;
     tax_code_id: string;
@@ -293,6 +294,11 @@ const ItemDetailPage = () => {
                 ...(item?.ecommerce || {}),
                 available_on_ecommerce: editForm.available_on_ecommerce,
                 show_stock: editForm.show_stock,
+                hidden_on_channels: [
+                    ...editForm.hidden_on_channels,
+                    // pos is not offered in the picker; keep whatever is stored for it.
+                    ...(Array.isArray(item?.ecommerce?.hidden_on_channels) ? item.ecommerce.hidden_on_channels : []).filter((c: string) => c === 'pos'),
+                ],
             };
             if (editForm.tax_code_id) dto.tax_code_id = editForm.tax_code_id; else dto.tax_code_id = null;
 
@@ -389,6 +395,7 @@ const ItemDetailPage = () => {
                         default_warehouse_id={editForm.default_warehouse_id}
                         warehouses={warehouses}
                         is_online_visible={editForm.is_online_visible}
+                        hidden_on_channels={editForm.hidden_on_channels}
                         available_on_ecommerce={editForm.available_on_ecommerce}
                         show_stock={editForm.show_stock}
                     />
@@ -1132,6 +1139,7 @@ function initEditForm(item: Item): EditFormData {
         cost_center_id: item.cost_center_id || '',
         default_warehouse_id: item.default_warehouse_id || '',
         is_online_visible: item.is_online_visible || false,
+        hidden_on_channels: Array.isArray(item.ecommerce?.hidden_on_channels) ? item.ecommerce.hidden_on_channels.filter((c: string) => c !== 'pos') : [],
         available_on_ecommerce: item.ecommerce?.available_on_ecommerce !== false,
         show_stock: item.ecommerce?.show_stock !== false,
         tax_code_id: item.tax_code_id || '',
