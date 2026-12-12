@@ -126,7 +126,7 @@ const StockTrackingTab: React.FC<StockTrackingTabProps> = ({
             </FormSection>
 
             {sellOnChannels && is_online_visible && (
-                <FormSection title="Sell on channels" description="Pick the online channels this item is sold on">
+                <FormSection title="Online channels" description="Pick the online channels this item is sold on">
                     <MultiSelect
                         name="sell_on_channels"
                         label="Sell on channels"
