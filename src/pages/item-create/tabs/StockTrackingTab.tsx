@@ -1,9 +1,15 @@
 import React from 'react';
-import { Select, TextField, FieldGrid, Checkbox, RadioGroup } from '@so360/design-system';
+import { Select, TextField, FieldGrid, Checkbox, RadioGroup, MultiSelect } from '@so360/design-system';
 import { useShellBridge } from '@so360/shell-context';
 import FormSection from '../components/FormSection';
 
 export const ECOMMERCE_CONTROLS_FLAG = 'submodule:inventory:ecommerce_controls';
+export const SELL_ONLINE_CHANNELS_FLAG = 'action:inventory:sell_online_channels';
+/** Online channels an item can be sold on (pos ignores the Sell online switch, so it is not offered). */
+export const SELL_ONLINE_CHANNELS = ['web', 'mobile', 'whatsapp', 'facebook', 'instagram', 'neura'] as const;
+const CHANNEL_LABELS: Record<string, string> = {
+    web: 'Web', mobile: 'Mobile', whatsapp: 'WhatsApp', facebook: 'Facebook', instagram: 'Instagram', neura: 'Neura',
+};
 export const DEAL_LINE_TASKS_FLAG = 'submodule:projects:deal_line_tasks';
 
 export type TaskMode = 'per_line' | 'per_unit';
@@ -23,6 +29,8 @@ interface StockTrackingTabProps {
     default_warehouse_id?: string;
     warehouses?: Warehouse[];
     is_online_visible?: boolean;
+    /** Channels the item is hidden from (items.ecommerce.hidden_on_channels). */
+    hidden_on_channels?: string[];
     available_on_ecommerce?: boolean;
     show_stock?: boolean;
     task_mode?: TaskMode;
@@ -30,12 +38,14 @@ interface StockTrackingTabProps {
 
 const StockTrackingTab: React.FC<StockTrackingTabProps> = ({
     min_stock_threshold, reorder_level, is_batch_tracked, is_serial_tracked, is_active,
-    updateField, default_warehouse_id, warehouses, is_online_visible,
+    updateField, default_warehouse_id, warehouses, is_online_visible, hidden_on_channels = [],
     available_on_ecommerce = true, show_stock = true, task_mode = 'per_line',
 }) => {
     const shell: any = useShellBridge();
     let ecommerceControls = false;
     try { ecommerceControls = shell?.isFeatureEnabled?.(ECOMMERCE_CONTROLS_FLAG) === true; } catch { ecommerceControls = false; }
+    let sellOnChannels = false;
+    try { sellOnChannels = shell?.isFeatureEnabled?.(SELL_ONLINE_CHANNELS_FLAG) === true; } catch { sellOnChannels = false; }
     let dealLineTasks = false;
     try { dealLineTasks = shell?.isFeatureEnabled?.(DEAL_LINE_TASKS_FLAG) === true; } catch { dealLineTasks = false; }
     return (
@@ -105,7 +115,7 @@ const StockTrackingTab: React.FC<StockTrackingTabProps> = ({
             <FormSection title="Status & Visibility">
                 <div className="flex flex-col gap-nb-3 p-nb-4 bg-surface-raised border border-line rounded-nb-md">
                     <Checkbox name="is_active" label="Active" description="Inactive items are hidden from selection lists and ordering" checked={is_active} onChange={e => updateField('is_active', e.target.checked)} />
-                    <Checkbox name="is_online_visible" label="Online Visible" description="Show this product in the Daily Store online catalog (requires Active status)" checked={is_online_visible || false} onChange={e => updateField('is_online_visible', e.target.checked)} />
+                    <Checkbox name="is_online_visible" label="Sell online" description="Show this item in your online store and other online channels. Needs Active." checked={is_online_visible || false} onChange={e => updateField('is_online_visible', e.target.checked)} />
                     {ecommerceControls && (
                         <>
                     <Checkbox name="available_on_ecommerce" label="Available on Ecommerce" description="Turn off to hide this product from the storefront without deactivating it" checked={available_on_ecommerce} onChange={e => updateField('available_on_ecommerce', e.target.checked)} />
@@ -114,6 +124,18 @@ const StockTrackingTab: React.FC<StockTrackingTabProps> = ({
                     )}
                 </div>
             </FormSection>
+
+            {sellOnChannels && is_online_visible && (
+                <FormSection title="Online channels" description="Pick the online channels this item is sold on">
+                    <MultiSelect
+                        name="sell_on_channels"
+                        label="Sell on channels"
+                        options={SELL_ONLINE_CHANNELS.map(c => ({ value: c, label: CHANNEL_LABELS[c] }))}
+                        value={SELL_ONLINE_CHANNELS.filter(c => !hidden_on_channels.includes(c))}
+                        onChange={(selected: string[]) => updateField('hidden_on_channels', SELL_ONLINE_CHANNELS.filter(c => !selected.includes(c)))}
+                    />
+                </FormSection>
+            )}
         </div>
     );
 };
