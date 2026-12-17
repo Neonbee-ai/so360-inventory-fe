@@ -1,1 +1,20 @@
-{}
+{
+  "src/pages/handling-units/HandlingUnitDetailPage.tsx": [
+    "select-entity-list"
+  ],
+  "src/pages/item-create/tabs/PricingTab.tsx": [
+    "select-entity-list"
+  ],
+  "src/pages/procurement/GRNEntryPage.tsx": [
+    "select-entity-list"
+  ],
+  "src/pages/procurement/OpeningBalancePage.tsx": [
+    "select-entity-list"
+  ],
+  "src/pages/procurement/RFQClarificationsPanel.tsx": [
+    "select-entity-list"
+  ],
+  "src/pages/procurement/RFQDetailPage.tsx": [
+    "select-entity-list"
+  ]
+}
