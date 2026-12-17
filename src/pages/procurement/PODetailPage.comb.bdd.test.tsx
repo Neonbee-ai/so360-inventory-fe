@@ -14,6 +14,11 @@ vi.mock('../../services/procurementService', () => ({
     getDocumentTrace: () => Promise.resolve({ chain: [] }),
   },
 }));
+// These cases cover the legacy draft -> sent path; the PO approval / acknowledgement / closeout rollout flags are off.
+vi.mock('@so360/shell-context', async (importOriginal) => {
+  const actual: any = await importOriginal();
+  return { ...actual, useShell: () => ({ ...actual.useShell(), isFeatureEnabled: () => false }) };
+});
 vi.mock('react-router-dom', () => ({ useParams: () => ({ id: 'po-1' }), useNavigate: () => mockNavigate }));
 vi.mock('../../utils/formatters', () => ({
   useInventoryFormatters: () => ({
@@ -47,7 +52,7 @@ describe('PODetailPage (Comb)', () => {
   it('Given a slow fetch / When loading / Then a skeleton is shown', () => {
     mockGetPODetail.mockReturnValue(new Promise(() => {}));
     const { container } = render(<PODetailPage />);
-    expect(container.querySelector('[data-slot="skeleton"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="loading"]')).toBeInTheDocument();
   });
 
   it('Given a failed fetch / When Back is clicked / Then it navigates to the PO list', async () => {
@@ -67,7 +72,7 @@ describe('PODetailPage (Comb)', () => {
     const { container } = render(<PODetailPage />);
     expect(await screen.findByText(/Record not found/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Purchase Order' })).toBeInTheDocument();
-    expect(container.querySelector('[data-slot="skeleton"]')).not.toBeInTheDocument();
+    expect(container.querySelector('[data-slot="loading"]')).not.toBeInTheDocument();
   });
 
   it('Given the API answers 400 for a malformed id / When loaded / Then it shows "PO not found"', async () => {
@@ -107,5 +112,24 @@ describe('PODetailPage (Comb)', () => {
     expect(screen.queryByRole('button', { name: 'Send PO' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cancel PO' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Print PO' })).toBeInTheDocument();
+  });
+});
+
+describe('PODetailPage line vendor fields (Pulse e42a8604)', () => {
+  it('Given PO lines saved with a supplier SKU and lead time, When it loads, Then both show in the lines table', async () => {
+    mockGetPODetail.mockResolvedValue(makePO({
+      po_lines: [{ id: 'l1', item_id: 'i1', description: 'Bolt', quantity: 10, unit_price: 10, received_quantity: 0, supplier_sku: 'SUP-77', lead_time_days: 9 }],
+    }));
+    render(<PODetailPage />);
+    expect(await screen.findByText('SUP-77')).toBeTruthy();
+    expect(screen.getByText('9 d')).toBeTruthy();
+    expect(screen.getByText('Supplier SKU')).toBeTruthy();
+  });
+
+  it('Given PO lines without vendor fields, When it loads, Then the Supplier SKU and Lead time columns are not shown', async () => {
+    render(<PODetailPage />);
+    await screen.findByText('Bolt');
+    expect(screen.queryByText('Supplier SKU')).toBeNull();
+    expect(screen.queryByText('Lead time')).toBeNull();
   });
 });

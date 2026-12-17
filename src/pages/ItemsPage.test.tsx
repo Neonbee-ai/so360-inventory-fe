@@ -64,9 +64,9 @@ describe('ItemsPage', () => {
       expect(screen.getByText('Items')).toBeInTheDocument();
     });
 
-    it('When user has create permission / Then shows Register Item button', () => {
+    it('When user has create permission / Then shows New Item button', () => {
       render(<ItemsPage />);
-      expect(screen.getByText('Register Item')).toBeInTheDocument();
+      expect(screen.getByText('New Item')).toBeInTheDocument();
     });
   });
 
@@ -193,8 +193,37 @@ describe('ItemsPage', () => {
     });
   });
 
+  describe('Given 3 pages of items and the user is on page 3', () => {
+    const rows = (from: number) => Array.from({ length: 50 }, (_, i) => makeItem({ id: `q${from + i}`, name: `Item ${from + i}`, sku: `Q${from + i}` }));
+
+    beforeEach(() => {
+      mockGetItems.mockImplementation(async (p: any) => {
+        const page = p?.page ?? 1;
+        return { data: rows((page - 1) * 50 + 1), pagination: { page, limit: 50, total: 150, totalPages: 3 } };
+      });
+    });
+
+    it('When a search is typed / Then exactly one request is made and it asks for page 1 (no stale page-3 request)', async () => {
+      render(<ItemsPage />);
+      await waitFor(() => screen.getByTestId('row-q1'));
+      fireEvent.click(screen.getByText('Next'));
+      await waitFor(() => screen.getByTestId('row-q51'));
+      fireEvent.click(screen.getByText('Next'));
+      await waitFor(() => screen.getByTestId('row-q101'));
+      mockGetItems.mockClear();
+
+      fireEvent.change(screen.getByPlaceholderText('Search SKU or Item Name...'), { target: { value: 'x' } });
+      await waitFor(() => expect(mockGetItems).toHaveBeenCalled());
+      // Let any extra effect-driven fetch settle before counting.
+      await new Promise((r) => setTimeout(r, 50));
+
+      expect(mockGetItems).toHaveBeenCalledTimes(1);
+      expect(mockGetItems).toHaveBeenCalledWith(expect.objectContaining({ search: 'x', page: 1 }));
+    });
+  });
+
   describe('Given effectiveFlagsLoaded is false (matrix still resolving)', () => {
-    it('When page renders / Then Register Item button is not shown', async () => {
+    it('When page renders / Then New Item button is not shown', async () => {
       mockUseShellBridge.mockReturnValue({
         isFeatureEnabled: () => true,
         currentOrg: { id: 'org-1', name: 'Test Org' },
@@ -203,10 +232,10 @@ describe('ItemsPage', () => {
       });
       render(<ItemsPage />);
       await waitFor(() => expect(screen.getByText('Items')).toBeInTheDocument());
-      expect(screen.queryByText('Register Item')).not.toBeInTheDocument();
+      expect(screen.queryByText('New Item')).not.toBeInTheDocument();
     });
 
-    it('When effectiveFlagsLoaded becomes true with enabled flag / Then Register Item button appears', async () => {
+    it('When effectiveFlagsLoaded becomes true with enabled flag / Then New Item button appears', async () => {
       mockUseShellBridge.mockReturnValue({
         isFeatureEnabled: () => true,
         currentOrg: { id: 'org-1', name: 'Test Org' },
@@ -214,31 +243,31 @@ describe('ItemsPage', () => {
         permissionsLoaded: true, hasPermission: () => true, hasAnyPermission: () => true, getFeatureState: () => 'enabled',
       });
       render(<ItemsPage />);
-      await waitFor(() => expect(screen.getByText('Register Item')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('New Item')).toBeInTheDocument());
     });
   });
 });
 
 // ── Role-permission gating (RBAC action-level) ─────────────────────────────
-// Register Item was gated only on the plan feature-state; it now also requires
+// New Item was gated only on the plan feature-state; it now also requires
 // items.create via the live Shell entitlements, fail-closed.
-describe('ItemsPage — Register Item permission gating', () => {
-  it('Given the user lacks items.create / Then Register Item is hidden', () => {
+describe('ItemsPage — New Item permission gating', () => {
+  it('Given the user lacks items.create / Then New Item is hidden', () => {
     mockUseShellBridge.mockReturnValue({
       currentOrg: { id: 'org-1' }, effectiveFlagsLoaded: true, getFeatureState: () => 'enabled',
       permissionsLoaded: true, hasPermission: (c: string) => c !== 'items.create', hasAnyPermission: () => true,
     });
     render(<ItemsPage />);
-    expect(screen.queryByText('Register Item')).not.toBeInTheDocument();
+    expect(screen.queryByText('New Item')).not.toBeInTheDocument();
   });
 
-  it('Given entitlements have not resolved / Then Register Item fails closed (hidden)', () => {
+  it('Given entitlements have not resolved / Then New Item fails closed (hidden)', () => {
     mockUseShellBridge.mockReturnValue({
       currentOrg: { id: 'org-1' }, effectiveFlagsLoaded: true, getFeatureState: () => 'enabled',
       permissionsLoaded: false, hasPermission: () => true, hasAnyPermission: () => true,
     });
     render(<ItemsPage />);
-    expect(screen.queryByText('Register Item')).not.toBeInTheDocument();
+    expect(screen.queryByText('New Item')).not.toBeInTheDocument();
   });
 });
 

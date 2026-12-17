@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Save } from 'lucide-react';
-import { Alert, Button, FormPageTemplate, Spinner } from '@so360/design-system';
+import { Alert, Button, FormPageTemplate, Spinner, toast } from '@so360/design-system';
 import { inventoryService } from '../../services/inventoryService';
 import { Unit, ItemCategory, Warehouse, ItemAttributeDefinition } from '../../types/inventory';
 import { TabId, ItemClassification } from '../../types/itemTypes';
@@ -15,8 +15,9 @@ import StockTrackingTab from './tabs/StockTrackingTab';
 import ShippingTab from './tabs/ShippingTab';
 import AttributesTab from './tabs/AttributesTab';
 import { useInventoryCurrencySymbol } from '../../utils/formatters';
-import { useActivity } from '@so360/shell-context';
-import { optional, validateBarcode, validateName, validateSku } from '../../utils/validators';
+import { useActivity, useShellBridge } from '@so360/shell-context';
+import { isHsnSacMasterEnabled, hsnValidationWarning } from '../../utils/hsnSac';
+import { optional, validateBarcode, validateHsnSac, validateName, validateSku } from '../../utils/validators';
 import { generateSkuFromName } from '../../utils/skuGenerator';
 
 export interface FormData {
@@ -37,6 +38,7 @@ export interface FormData {
     reorder_level: string;
     is_batch_tracked: boolean;
     is_serial_tracked: boolean;
+    task_mode: 'per_line' | 'per_unit';
     is_active: boolean;
     weight: string;
     weight_unit: string;
@@ -46,12 +48,14 @@ export interface FormData {
     dimensions_unit: string;
     tax_class: string;
     hsn_code: string;
+    hsn_sac_kind: string;
     product_type_id: string;
     custom_attributes: Record<string, any>;
     metadata: Record<string, any>;
     cost_center_id: string;
     default_warehouse_id: string;
     is_online_visible: boolean;
+    hidden_on_channels: string[];
     available_on_ecommerce: boolean;
     show_stock: boolean;
     tax_code_id: string;
@@ -74,6 +78,7 @@ export const createFreshItemForm = (): FormData => ({
     reorder_level: '',
     is_batch_tracked: false,
     is_serial_tracked: false,
+    task_mode: 'per_line',
     is_active: true,
     weight: '',
     weight_unit: 'kg',
@@ -83,12 +88,14 @@ export const createFreshItemForm = (): FormData => ({
     dimensions_unit: 'cm',
     tax_class: '',
     hsn_code: '',
+    hsn_sac_kind: '',
     product_type_id: '',
     custom_attributes: {},
     metadata: {},
     cost_center_id: '',
     default_warehouse_id: '',
     is_online_visible: false,
+    hidden_on_channels: [],
     available_on_ecommerce: true,
     show_stock: true,
     tax_code_id: '',
@@ -99,6 +106,7 @@ const ItemCreatePage = () => {
     const location = useLocation();
     const currencySymbol = useInventoryCurrencySymbol();
     const { recordActivity } = useActivity();
+    const hsnSacMaster = isHsnSacMasterEnabled(useShellBridge());
     const [form, setForm] = useState<FormData>(createFreshItemForm);
     const [activeTab, setActiveTab] = useState<TabId>('basic');
     const [categories, setCategories] = useState<ItemCategory[]>([]);
@@ -336,6 +344,7 @@ const ItemCreatePage = () => {
         type: form.type ? null : 'Please select a classification.',
         category_id: form.category_id ? null : 'Please select a category.',
         barcode: validateBarcode(form.barcode),
+        hsn_code: validateHsnSac(form.hsn_code),
         brand: optional(form.brand, (v) => validateName(v, 'Brand', 2, 100)),
         // Blocks save while any category attribute's numeric value is out of
         // its admin-configured min_value/max_value bound (Pulse 3aafa377 —
@@ -344,13 +353,13 @@ const ItemCreatePage = () => {
             (found, def) => found || getAttributeRangeError(def, form.metadata?.[def.attribute_key]),
             null,
         ),
-    }), [form.name, form.sku, form.unit_id, form.type, form.category_id, form.barcode, form.brand, attributeDefs, form.metadata]);
+    }), [form.name, form.sku, form.unit_id, form.type, form.category_id, form.barcode, form.hsn_code, form.brand, attributeDefs, form.metadata]);
 
     /** Which tab each required field lives on, so the form can jump there. */
     const FIELD_TABS: Record<string, TabId> = {
         name: 'basic', sku: 'basic', unit_id: 'basic', type: 'basic',
         barcode: 'basic', brand: 'basic', category_id: 'category',
-        category_attributes: 'category',
+        category_attributes: 'category', hsn_code: 'pricing',
     };
 
     const validate = (): boolean => {
@@ -398,6 +407,7 @@ const ItemCreatePage = () => {
                 is_active: form.is_active,
                 is_batch_tracked: form.is_batch_tracked,
                 is_serial_tracked: form.is_serial_tracked,
+                task_mode: form.task_mode,
             };
 
             dto.sku = form.sku.trim();
@@ -418,6 +428,7 @@ const ItemCreatePage = () => {
             if (form.weight) dto.weight = parseFloat(form.weight);
             if (form.weight) dto.weight_unit = form.weight_unit;
             if (form.hsn_code.trim()) dto.hsn_code = form.hsn_code.trim();
+            if (hsnSacMaster && form.hsn_sac_kind) dto.hsn_sac_kind = form.hsn_sac_kind;
             if (form.product_type_id) dto.product_type_id = form.product_type_id;
             if (Object.keys(form.custom_attributes).length > 0) dto.custom_attributes = form.custom_attributes;
             if (Object.keys(form.metadata).length > 0) dto.metadata = form.metadata;
@@ -426,6 +437,9 @@ const ItemCreatePage = () => {
             if (form.is_online_visible) dto.is_online_visible = form.is_online_visible;
             if (!form.available_on_ecommerce || !form.show_stock) {
                 dto.ecommerce = { available_on_ecommerce: form.available_on_ecommerce, show_stock: form.show_stock };
+            }
+            if (form.is_online_visible && form.hidden_on_channels.length > 0) {
+                dto.ecommerce = { ...(dto.ecommerce || {}), hidden_on_channels: form.hidden_on_channels };
             }
             if (form.tax_code_id) dto.tax_code_id = form.tax_code_id;
 
@@ -443,6 +457,8 @@ const ItemCreatePage = () => {
 
             const created = await inventoryService.createItem(dto);
             recordActivity({ eventType: 'inventory.item.created', eventCategory: 'data', description: `Created item "${dto.name}"`, resourceType: 'item', resourceId: created.id }).catch(() => {});
+            const hsnWarn = hsnValidationWarning(created);
+            if (hsnWarn) toast.warning(hsnWarn);
             navigate(`/inventory/items/${created.id}`);
         } catch (err: any) {
             setError(err.message || 'Failed to create item');
@@ -497,6 +513,10 @@ const ItemCreatePage = () => {
                         tax_class={form.tax_class}
                         tax_code_id={form.tax_code_id}
                         hsn_code={form.hsn_code}
+                        hsnError={showErrors ? fieldErrors.hsn_code || undefined : undefined}
+                        hsnSacMaster={hsnSacMaster}
+                        hsn_sac_kind={form.hsn_sac_kind}
+                        itemType={form.type}
                         updateField={updateField}
                         currencySymbol={currencySymbol}
                         taxCodes={taxCodes}
@@ -531,11 +551,13 @@ const ItemCreatePage = () => {
                         reorder_level={form.reorder_level}
                         is_batch_tracked={form.is_batch_tracked}
                         is_serial_tracked={form.is_serial_tracked}
+                        task_mode={form.task_mode}
                         is_active={form.is_active}
                         updateField={updateField}
                         default_warehouse_id={form.default_warehouse_id}
                         warehouses={warehouses}
                         is_online_visible={form.is_online_visible}
+                        hidden_on_channels={form.hidden_on_channels}
                         available_on_ecommerce={form.available_on_ecommerce}
                         show_stock={form.show_stock}
                     />

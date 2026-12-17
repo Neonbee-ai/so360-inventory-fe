@@ -12,6 +12,13 @@ const mockShell = vi.fn();
 vi.mock('../../services/vendorService', () => ({
   vendorService: {
     getVendors: (...a: any[]) => mockGetVendors(...a),
+    // Paged read (perf): adapt the getVendors fixture the way the real service treats an old BE's bare array.
+    getVendorsPage: async () => {
+      const res = await mockGetVendors();
+      if (Array.isArray(res)) return { data: res, total: res.length, legacy: true };
+      const data = Array.isArray(res?.data) ? res.data : [];
+      return { data, total: typeof res?.total === 'number' ? res.total : data.length, legacy: false };
+    },
     createVendor: (...a: any[]) => mockCreateVendor(...a),
     deleteVendor: (...a: any[]) => mockDeleteVendor(...a),
   },
@@ -54,13 +61,13 @@ describe('VendorListPage (Comb)', () => {
     const { container } = render(<VendorListPage />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Vendors & Subcontractors' })).toBeInTheDocument();
     expect(container.querySelector('[data-template="list"]')).toBeInTheDocument();
-    expect(container.querySelector('[data-slot="primary"]')).toHaveTextContent('Add Vendor');
+    expect(container.querySelector('[data-slot="primary"]')).toHaveTextContent('New Vendor');
   });
 
   it('Given a pending request / When loading / Then loading status is announced', () => {
     mockGetVendors.mockReturnValue(new Promise(() => {}));
     render(<VendorListPage />);
-    expect(screen.getByRole('status')).toHaveTextContent('Loading vendor ecosystem...');
+    expect(screen.getByTestId('page-loading-status')).toHaveTextContent('Loading…');
   });
 
   it('Given no vendors / When loaded / Then the empty state is shown', async () => {
@@ -86,12 +93,20 @@ describe('VendorListPage (Comb)', () => {
 
   it('Given the create drawer / When the form is submitted / Then createVendor is called with the entered name', async () => {
     render(<VendorListPage />);
-    fireEvent.click(await screen.findByText('Add Vendor'));
+    fireEvent.click(await screen.findByText('New Vendor'));
     const dialog = await screen.findByRole('dialog', { name: 'Add New Vendor' });
     expect(dialog).toHaveTextContent('Cancel');
     fireEvent.change(screen.getByPlaceholderText('Company name'), { target: { value: 'New Vendor' } });
     fireEvent.click(screen.getByText('Add Vendor', { selector: 'button[type="submit"]' }));
     await waitFor(() => expect(mockCreateVendor).toHaveBeenCalledWith(expect.objectContaining({ name: 'New Vendor' })));
+  });
+
+  it('Given the Vendor Master flag is on / When Add Vendor is clicked / Then it opens the full vendor form page instead of the modal (Pulse 3fc12200)', async () => {
+    mockShell.mockReturnValue(shellState({ isFeatureEnabled: (k: string) => k === 'submodule:inventory:vendor_master' }));
+    render(<VendorListPage />);
+    fireEvent.click(await screen.findByText('New Vendor'));
+    expect(mockNavigate).toHaveBeenCalledWith('/vendors/new');
+    expect(screen.queryByRole('dialog', { name: 'Add New Vendor' })).not.toBeInTheDocument();
   });
 
   it('Given a vendor / When Delete Vendor is confirmed / Then deleteVendor is called', async () => {
@@ -109,7 +124,7 @@ describe('VendorListPage (Comb)', () => {
     mockGetVendors.mockResolvedValue([vendor()]);
     render(<VendorListPage />);
     await screen.findByTestId('vendors-table');
-    expect(screen.queryByText('Add Vendor')).not.toBeInTheDocument();
+    expect(screen.queryByText('New Vendor')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Row actions')).not.toBeInTheDocument();
   });
 

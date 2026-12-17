@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
+import { dimensionRole, orderAttributesForDisplay, orderWithDimensions } from '../utils/dimensionOrder';
 import { useParams, useNavigate } from 'react-router-dom';
 import { RecordNotFound, NOT_FOUND_ERROR, isNotFoundError } from '../components/RecordNotFound';
 import {
@@ -20,18 +21,23 @@ import { describeItemDeleteResult, describeItemDeleteError } from '../utils/item
 import { useAuth } from '../hooks/useAuth';
 import TabNavigation from './item-create/components/TabNavigation';
 import FormSection from './item-create/components/FormSection';
-import BasicInfoTab from './item-create/tabs/BasicInfoTab';
-import MediaTab from './item-create/tabs/MediaTab';
 import { imageMetaForUrls, type ImageMetaEntry } from '../utils/imageMeta';
-import PricingTab, { TaxCodeOption } from './item-create/tabs/PricingTab';
-import CategoryTab from './item-create/tabs/CategoryTab';
-import StockTrackingTab from './item-create/tabs/StockTrackingTab';
-import ShippingTab from './item-create/tabs/ShippingTab';
-import AttributesTab from './item-create/tabs/AttributesTab';
+import type { TaxCodeOption } from './item-create/tabs/PricingTab';
+import { getItemStatusDisplay } from '../utils/itemStatusDisplay';
 import LifecycleStatusPanel from '../components/lifecycle/LifecycleStatusPanel';
 import { useInventoryFormatters, useInventoryCurrencySymbol } from '../utils/formatters';
 import { parseUtcDate } from '../utils/datetime';
-import { useActivity } from '@so360/shell-context';
+import { useActivity, useShellBridge } from '@so360/shell-context';
+import { isHsnSacMasterEnabled, hsnValidationWarning, hsnKindLabel } from '../utils/hsnSac';
+
+// Edit-mode tabs load on demand: view mode (the default) never needs them.
+const BasicInfoTab = lazy(() => import('./item-create/tabs/BasicInfoTab'));
+const MediaTab = lazy(() => import('./item-create/tabs/MediaTab'));
+const PricingTab = lazy(() => import('./item-create/tabs/PricingTab'));
+const CategoryTab = lazy(() => import('./item-create/tabs/CategoryTab'));
+const StockTrackingTab = lazy(() => import('./item-create/tabs/StockTrackingTab'));
+const ShippingTab = lazy(() => import('./item-create/tabs/ShippingTab'));
+const AttributesTab = lazy(() => import('./item-create/tabs/AttributesTab'));
 
 // ── Types ─────────────────────────────────────────────
 type ViewTabId = TabId | 'ledger' | 'sales';
@@ -60,6 +66,7 @@ interface EditFormData {
     reorder_level: string;
     is_batch_tracked: boolean;
     is_serial_tracked: boolean;
+    task_mode: 'per_line' | 'per_unit';
     is_active: boolean;
     weight: string;
     weight_unit: string;
@@ -69,11 +76,13 @@ interface EditFormData {
     dimensions_unit: string;
     tax_class: string;
     hsn_code: string;
+    hsn_sac_kind: string;
     product_type_id: string;
     custom_attributes: Record<string, any>;
     cost_center_id: string;
     default_warehouse_id: string;
     is_online_visible: boolean;
+    hidden_on_channels: string[];
     available_on_ecommerce: boolean;
     show_stock: boolean;
     tax_code_id: string;
@@ -99,6 +108,9 @@ const ItemDetailPage = () => {
     const formatters = useInventoryFormatters();
     const currencySymbol = useInventoryCurrencySymbol();
     const { recordActivity } = useActivity();
+    const shellBridge = useShellBridge();
+    const hsnSacMaster = isHsnSacMasterEnabled(shellBridge);
+    const dealLineTasksOn = shellBridge?.isFeatureEnabled?.('submodule:projects:deal_line_tasks') === true;
     const [item, setItem] = useState<Item | null>(null);
     const [ledger, setLedger] = useState<StockMovement[]>([]);
     const [salesHistory, setSalesHistory] = useState<ItemSalesHistory | null>(null);
@@ -253,6 +265,7 @@ const ItemDetailPage = () => {
                 is_active: editForm.is_active,
                 is_batch_tracked: editForm.is_batch_tracked,
                 is_serial_tracked: editForm.is_serial_tracked,
+                task_mode: editForm.task_mode,
             };
 
             if (editForm.sku.trim()) dto.sku = editForm.sku.trim(); else dto.sku = null;
@@ -271,6 +284,7 @@ const ItemDetailPage = () => {
             if (editForm.reorder_level) dto.reorder_level = parseInt(editForm.reorder_level); else dto.reorder_level = null;
             if (editForm.weight) { dto.weight = parseFloat(editForm.weight); dto.weight_unit = editForm.weight_unit; } else { dto.weight = null; dto.weight_unit = null; }
             if (editForm.hsn_code.trim()) dto.hsn_code = editForm.hsn_code.trim(); else dto.hsn_code = null;
+            if (hsnSacMaster) dto.hsn_sac_kind = editForm.hsn_sac_kind || null;
             if (editForm.product_type_id) dto.product_type_id = editForm.product_type_id; else dto.product_type_id = null;
             if (Object.keys(editForm.custom_attributes).length > 0) dto.custom_attributes = editForm.custom_attributes; else dto.custom_attributes = null;
             if (editForm.cost_center_id) dto.cost_center_id = editForm.cost_center_id; else dto.cost_center_id = null;
@@ -280,6 +294,11 @@ const ItemDetailPage = () => {
                 ...(item?.ecommerce || {}),
                 available_on_ecommerce: editForm.available_on_ecommerce,
                 show_stock: editForm.show_stock,
+                hidden_on_channels: [
+                    ...editForm.hidden_on_channels,
+                    // pos is not offered in the picker; keep whatever is stored for it.
+                    ...(Array.isArray(item?.ecommerce?.hidden_on_channels) ? item.ecommerce.hidden_on_channels : []).filter((c: string) => c === 'pos'),
+                ],
             };
             if (editForm.tax_code_id) dto.tax_code_id = editForm.tax_code_id; else dto.tax_code_id = null;
 
@@ -297,7 +316,9 @@ const ItemDetailPage = () => {
                 dto.dimensions = null;
             }
 
-            await inventoryService.updateItem(id, dto);
+            const saved = await inventoryService.updateItem(id, dto);
+            const hsnWarn = hsnValidationWarning(saved);
+            if (hsnWarn) toast.warning(hsnWarn);
             recordActivity({ eventType: 'inventory.item.updated', eventCategory: 'data', description: `Updated item "${dto.name}"`, resourceType: 'item', resourceId: id }).catch(() => {});
             setViewTab(editTab);
             setIsEditing(false);
@@ -348,7 +369,7 @@ const ItemDetailPage = () => {
             case 'media':
                 return <MediaTab image_urls={editForm.image_urls} image_meta={editForm.image_meta} updateField={updateField} />;
             case 'pricing':
-                return <PricingTab price={editForm.price} cost={editForm.cost} tax_class={editForm.tax_class} tax_code_id={editForm.tax_code_id} hsn_code={editForm.hsn_code} updateField={updateField} currencySymbol={currencySymbol} taxCodes={taxCodes} isTaxCodesLoading={isTaxCodesLoading} taxCodesError={taxCodesError} />;
+                return <PricingTab price={editForm.price} cost={editForm.cost} tax_class={editForm.tax_class} tax_code_id={editForm.tax_code_id} hsn_code={editForm.hsn_code} hsnSacMaster={hsnSacMaster} hsn_sac_kind={editForm.hsn_sac_kind} itemType={editForm.type} updateField={updateField} currencySymbol={currencySymbol} taxCodes={taxCodes} isTaxCodesLoading={isTaxCodesLoading} taxCodesError={taxCodesError} />;
             case 'category':
                 return (
                     <CategoryTab
@@ -369,10 +390,12 @@ const ItemDetailPage = () => {
                     <StockTrackingTab
                         min_stock_threshold={editForm.min_stock_threshold} reorder_level={editForm.reorder_level}
                         is_batch_tracked={editForm.is_batch_tracked} is_serial_tracked={editForm.is_serial_tracked}
+                        task_mode={editForm.task_mode}
                         is_active={editForm.is_active} updateField={updateField}
                         default_warehouse_id={editForm.default_warehouse_id}
                         warehouses={warehouses}
                         is_online_visible={editForm.is_online_visible}
+                        hidden_on_channels={editForm.hidden_on_channels}
                         available_on_ecommerce={editForm.available_on_ecommerce}
                         show_stock={editForm.show_stock}
                     />
@@ -486,7 +509,7 @@ const ItemDetailPage = () => {
                 trail={[{ label: 'Catalog', onClick: () => navigate('/inventory/items') }]}
                 status={isEditing
                     ? <Badge tone="info">Editing</Badge>
-                    : <Badge tone={item.is_active ? 'success' : 'neutral'}>{item.is_active ? 'Active' : 'Inactive'}</Badge>}
+                    : <Badge tone={getItemStatusDisplay(item).tone}>{getItemStatusDisplay(item).label}</Badge>}
                 secondaryActions={isEditing ? [
                     <Button key="cancel-editing" variant="secondary" onClick={handleCancelEdit}>Cancel Editing</Button>,
                 ] : undefined}
@@ -518,7 +541,7 @@ const ItemDetailPage = () => {
                                         className="aspect-[4/3] rounded-xl overflow-hidden border border-line-strong cursor-pointer group"
                                         onClick={() => setPreviewImage(item.image_urls![0])}
                                     >
-                                        <img
+                                        <img loading="lazy"
                                             src={item.image_urls![0]}
                                             alt={item.name}
                                             className="w-full h-full object-cover"
@@ -532,7 +555,7 @@ const ItemDetailPage = () => {
                                                     className="w-16 h-16 rounded-lg overflow-hidden border border-line-strong cursor-pointer hover:border-primary transition-colors"
                                                     onClick={() => setPreviewImage(url)}
                                                 >
-                                                    <img src={url} alt="" className="w-full h-full object-cover" />
+                                                    <img loading="lazy" src={url} alt="" className="w-full h-full object-cover" />
                                                 </div>
                                             ))}
                                             {item.image_urls!.length > 5 && (
@@ -650,7 +673,9 @@ const ItemDetailPage = () => {
                             <div className="bg-surface/50 border border-line rounded-xl ring-1 ring-focus/20">
                                 <TabNavigation activeTab={editTab} onTabChange={setEditTab} tabErrors={tabErrors} />
                                 <div className="p-6 min-h-96">
-                                    {renderEditTab()}
+                                    <Suspense fallback={<div className="py-8 text-center text-sm text-fg-subtle" role="status">Loading…</div>}>
+                                        {renderEditTab()}
+                                    </Suspense>
                                 </div>
                             </div>
                         </Grid.Item>
@@ -798,7 +823,7 @@ const ItemDetailPage = () => {
                                                                 className="aspect-square rounded-lg overflow-hidden border border-line-strong cursor-pointer hover:border-primary transition-colors group"
                                                                 onClick={() => setPreviewImage(url)}
                                                             >
-                                                                <img src={url} alt={`${item.name} ${i + 1}`} className="w-full h-full object-cover" />
+                                                                <img loading="lazy" src={url} alt={`${item.name} ${i + 1}`} className="w-full h-full object-cover" />
                                                             </div>
                                                         ))}
                                                     </Grid>
@@ -834,6 +859,7 @@ const ItemDetailPage = () => {
                                                 <FieldGrid columns={2}>
                                                     <ReadOnlyField label="Tax Code" value={taxDisplayValue} />
                                                     <ReadOnlyField label="HSN / SAC Code" value={item.hsn_code} />
+                                                    {hsnSacMaster && <ReadOnlyField label="Goods or service" value={hsnKindLabel(item.hsn_sac_kind) || 'Auto (from product type)'} />}
                                                 </FieldGrid>
                                                 {isTaxCodesLoading && (
                                                     <p className="text-xs text-fg-subtle mt-2">Loading tax code labels from Core settings...</p>
@@ -868,9 +894,15 @@ const ItemDetailPage = () => {
                                                 </div>
                                             </FormSection>
 
+                                            {dealLineTasksOn && (
+                                                <FormSection title="Project tasks">
+                                                    <ReadOnlyField label="Tasks from deal lines" value={item.task_mode === 'per_unit' ? 'One task per unit' : 'One task per line'} />
+                                                </FormSection>
+                                            )}
+
                                             <FormSection title="Status">
                                                 <div className="p-4 bg-surface-raised/30 border border-line-strong/50 rounded-lg">
-                                                    <StatusPill label="Active" active={item.is_active} />
+                                                    <StatusPill label={getItemStatusDisplay(item).label} active={getItemStatusDisplay(item).isActive} />
                                                 </div>
                                             </FormSection>
                                         </div>
@@ -922,8 +954,7 @@ const ItemDetailPage = () => {
                                             ) : item.product_types?.product_type_attributes && item.product_types.product_type_attributes.length > 0 ? (
                                                 <FormSection title={`${item.product_types.name} Attributes`}>
                                                     <FieldGrid columns={2}>
-                                                        {item.product_types.product_type_attributes
-                                                            .sort((a, b) => a.sort_order - b.sort_order)
+                                                        {orderAttributesForDisplay(item.product_types.product_type_attributes)
                                                             .map(attr => {
                                                                 const val = item.custom_attributes?.[attr.field_name];
                                                                 let display: string | null = null;
@@ -939,7 +970,7 @@ const ItemDetailPage = () => {
                                             ) : item.custom_attributes && Object.keys(item.custom_attributes).length > 0 ? (
                                                 <FormSection title={item.product_types?.name ? `${item.product_types.name} Attributes` : 'Custom Attributes'}>
                                                     <FieldGrid columns={2}>
-                                                        {Object.entries(item.custom_attributes).map(([key, val]) => (
+                                                        {orderWithDimensions(Object.entries(item.custom_attributes), ([key]) => dimensionRole(key)).map(([key, val]) => (
                                                             <ReadOnlyField key={key} label={key} value={val != null ? String(val) : null} />
                                                         ))}
                                                     </FieldGrid>
@@ -1092,6 +1123,7 @@ function initEditForm(item: Item): EditFormData {
         reorder_level: item.reorder_level?.toString() || '',
         is_batch_tracked: item.is_batch_tracked,
         is_serial_tracked: item.is_serial_tracked,
+        task_mode: item.task_mode === 'per_unit' ? 'per_unit' : 'per_line',
         is_active: item.is_active,
         weight: item.weight?.toString() || '',
         weight_unit: item.weight_unit || 'kg',
@@ -1101,11 +1133,13 @@ function initEditForm(item: Item): EditFormData {
         dimensions_unit: item.dimensions?.unit || 'cm',
         tax_class: item.tax_class || '',
         hsn_code: item.hsn_code || '',
+        hsn_sac_kind: item.hsn_sac_kind || '',
         product_type_id: item.product_type_id || '',
         custom_attributes: item.custom_attributes || {},
         cost_center_id: item.cost_center_id || '',
         default_warehouse_id: item.default_warehouse_id || '',
         is_online_visible: item.is_online_visible || false,
+        hidden_on_channels: Array.isArray(item.ecommerce?.hidden_on_channels) ? item.ecommerce.hidden_on_channels.filter((c: string) => c !== 'pos') : [],
         available_on_ecommerce: item.ecommerce?.available_on_ecommerce !== false,
         show_stock: item.ecommerce?.show_stock !== false,
         tax_code_id: item.tax_code_id || '',

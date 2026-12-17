@@ -1,16 +1,46 @@
 import React, { useState } from 'react';
-import { Alert, Button, FileUpload, Modal, Select, TextField, FieldGrid } from '@so360/design-system';
+import { Alert, Button, CurrencyInput, FileUpload, Modal, Select, TextField, FieldGrid } from '@so360/design-system';
+import { useBusinessSettings, useShellBridge } from '@so360/shell-context';
 import { procurementService } from '../../services/procurementService';
 import { mediaService } from '../../services/mediaService';
 import { inventoryService } from '../../services/inventoryService';
 import { useInventoryFormatters } from '../../utils/formatters';
+
+type GstType = 'none' | 'intra' | 'inter';
+type GstComponent = 'cgst' | 'sgst' | 'igst';
+
+const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+const num = (v: string) => {
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? n : 0;
+};
+
+/** Same flag Accounting enforces on the bill round-off (Pulse ff4a616f). */
+export const BILL_ROUND_OFF_FLAG = 'action:accounting:bills:round_off';
+
+/**
+ * Validate the signed round-off against the pre-round total. Mirrors the
+ * server rule (Pulse aaf2b5d2): at most 2 decimals, any sign and size (no %
+ * cap), and the final payable can never go below zero. Returns an error message or null.
+ * Input comes from Comb CurrencyInput (number | null; null = no round off).
+ */
+export function roundOffError(value: number | null, preRoundTotal: number): string | null {
+    if (value === null) return null;
+    if (!Number.isFinite(value) || Math.abs(value * 100 - Math.round(value * 100)) > 1e-6) {
+        return 'Round off must be a number with at most 2 decimals';
+    }
+    const ro = round2(value);
+    if (round2(preRoundTotal + ro) < 0) return 'Final payable amount cannot be negative';
+    return null;
+}
 
 interface CreateInvoiceModalProps {
     isOpen: boolean;
     onClose: () => void;
     vendorId: string;
     vendorPOs: Array<{ id: string; po_number: string; status: string; total_amount: number }>;
-    onSuccess: () => void;
+    /** Receives the create response, including its Accounting bill state. */
+    onSuccess: (result?: any) => void;
 }
 
 export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
@@ -21,10 +51,25 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
     onSuccess,
 }) => {
     const formatters = useInventoryFormatters();
+    const shell = useShellBridge() as unknown as { isFeatureEnabled?: (flag: string) => boolean } | null;
+    const roundOffEnabled = (() => {
+        try {
+            return shell?.isFeatureEnabled?.(BILL_ROUND_OFF_FLAG) === true;
+        } catch {
+            return false;
+        }
+    })();
+    const { settings } = useBusinessSettings();
+    const [roundOff, setRoundOff] = useState<number | null>(null);
     const [invoiceNumber, setInvoiceNumber] = useState('');
     const [invoiceDate, setInvoiceDate] = useState(formatters.businessToday());
     const [dueDate, setDueDate] = useState('');
-    const [totalAmount, setTotalAmount] = useState('');
+    // Pulse c55520ce: taxable value + separate CGST/SGST (intra-state) or IGST
+    // (inter-state). The total is derived, never typed, so the parts always sum.
+    const [taxableAmount, setTaxableAmount] = useState('');
+    const [gstType, setGstType] = useState<GstType>('none');
+    const [rates, setRates] = useState<Record<GstComponent, string>>({ cgst: '', sgst: '', igst: '' });
+    const [taxAmounts, setTaxAmounts] = useState<Record<GstComponent, string>>({ cgst: '', sgst: '', igst: '' });
     const [selectedPO, setSelectedPO] = useState('');
     const [file, setFile] = useState<File | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -37,7 +82,11 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
         setInvoiceNumber('');
         setInvoiceDate(formatters.businessToday());
         setDueDate('');
-        setTotalAmount('');
+        setTaxableAmount('');
+        setGstType('none');
+        setRates({ cgst: '', sgst: '', igst: '' });
+        setTaxAmounts({ cgst: '', sgst: '', igst: '' });
+        setRoundOff(null);
         setSelectedPO('');
         setFile(null);
         setError(null);
@@ -68,9 +117,74 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
         setFile(f);
     };
 
+    const activeComponents: GstComponent[] =
+        gstType === 'intra' ? ['cgst', 'sgst'] : gstType === 'inter' ? ['igst'] : [];
+
+    const taxFromRate = (taxable: string, rate: string) =>
+        rate === '' ? '' : String(round2((num(taxable) * num(rate)) / 100));
+
+    const handleTaxableChange = (value: string) => {
+        setTaxableAmount(value);
+        // Keep amounts that were derived from a rate in step with the base.
+        setTaxAmounts((prev) => {
+            const next = { ...prev };
+            for (const c of activeComponents) {
+                if (rates[c] !== '') next[c] = taxFromRate(value, rates[c]);
+            }
+            return next;
+        });
+    };
+
+    const handleRateChange = (component: GstComponent, value: string) => {
+        // CGST and SGST are always equal halves, so a CGST/SGST rate mirrors.
+        const targets: GstComponent[] = component === 'igst' ? ['igst'] : ['cgst', 'sgst'];
+        setRates((prev) => {
+            const next = { ...prev };
+            for (const t of targets) next[t] = value;
+            return next;
+        });
+        setTaxAmounts((prev) => {
+            const next = { ...prev };
+            for (const t of targets) next[t] = taxFromRate(taxableAmount, value);
+            return next;
+        });
+    };
+
+    const handleAmountChange = (component: GstComponent, value: string) => {
+        setTaxAmounts((prev) => ({ ...prev, [component]: value }));
+    };
+
+    const handleGstTypeChange = (value: string) => {
+        setGstType(value as GstType);
+        setRates({ cgst: '', sgst: '', igst: '' });
+        setTaxAmounts({ cgst: '', sgst: '', igst: '' });
+    };
+
+    const totalTax = round2(activeComponents.reduce((sum, c) => sum + num(taxAmounts[c]), 0));
+    const computedTotal = round2(num(taxableAmount) + totalTax);
+    // Round off is applied once, after GST, to the freshly derived total; it
+    // never changes the taxable value or the tax.
+    const roundOffValue = roundOffEnabled && roundOff !== null ? round2(roundOff) : 0;
+    const roundOffInvalid = roundOffEnabled ? roundOffError(roundOff, computedTotal) : null;
+    const finalPayable = round2(computedTotal + roundOffValue);
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (isSubmitting) return;
         setError(null);
+
+        if (roundOffInvalid) {
+            setError(roundOffInvalid);
+            return;
+        }
+        if (gstType === 'intra' && Math.abs(num(taxAmounts.cgst) - num(taxAmounts.sgst)) > 0.01) {
+            setError('CGST and SGST amounts must be equal');
+            return;
+        }
+        if (gstType !== 'none' && !(totalTax > 0)) {
+            setError('Enter the GST amount charged on the invoice, or choose No GST');
+            return;
+        }
         setIsSubmitting(true);
 
         try {
@@ -85,18 +199,35 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
             }
 
             // Create the invoice
-            await procurementService.createVendorInvoice({
+            const result = await procurementService.createVendorInvoice({
                 vendor_id: vendorId,
                 invoice_number: invoiceNumber,
                 invoice_date: invoiceDate,
                 due_date: dueDate || undefined,
-                total_amount: parseFloat(totalAmount),
+                total_amount: finalPayable,
+                taxable_amount: num(taxableAmount),
+                ...(roundOffValue !== 0 ? { round_off: roundOffValue } : {}),
+                ...(gstType === 'intra'
+                    ? {
+                        cgst_amount: num(taxAmounts.cgst),
+                        sgst_amount: num(taxAmounts.sgst),
+                        ...(rates.cgst !== '' ? { cgst_rate: num(rates.cgst) } : {}),
+                        ...(rates.sgst !== '' ? { sgst_rate: num(rates.sgst) } : {}),
+                    }
+                    : {}),
+                ...(gstType === 'inter'
+                    ? {
+                        igst_amount: num(taxAmounts.igst),
+                        ...(rates.igst !== '' ? { igst_rate: num(rates.igst) } : {}),
+                    }
+                    : {}),
                 po_id: selectedPO || undefined,
                 attachment_url: attachmentUrl,
+                ...(gstType === 'none' ? { no_tax: true } : {}),
             });
 
             resetForm();
-            onSuccess();
+            onSuccess(result);
         } catch (err: any) {
             setError(err.message || 'Failed to create invoice');
         } finally {
@@ -161,16 +292,89 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
                 </FieldGrid>
 
                 <TextField
-                    name="total_amount"
-                    label="Total Amount"
+                    name="taxable_amount"
+                    label="Taxable Amount (before GST)"
                     type="number"
                     step="0.01"
                     min="0.01"
                     required
-                    value={totalAmount}
-                    onChange={(e) => setTotalAmount(e.target.value)}
+                    value={taxableAmount}
+                    onChange={(e) => handleTaxableChange(e.target.value)}
                     placeholder="0.00"
                 />
+
+                <Select
+                    name="gst_type"
+                    label="GST charged"
+                    value={gstType}
+                    onChange={(e) => handleGstTypeChange(e.target.value)}
+                    options={[
+                        { value: 'none', label: 'No GST' },
+                        { value: 'intra', label: 'CGST + SGST (same state)' },
+                        { value: 'inter', label: 'IGST (other state)' },
+                    ]}
+                />
+
+                {activeComponents.map((c) => (
+                    <FieldGrid key={c}>
+                        <TextField
+                            name={`${c}_rate`}
+                            label={`${c.toUpperCase()} Rate %`}
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            max="100"
+                            value={rates[c]}
+                            onChange={(e) => handleRateChange(c, e.target.value)}
+                            placeholder="Rate"
+                        />
+                        <TextField
+                            name={`${c}_amount`}
+                            label={`${c.toUpperCase()} Amount`}
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={taxAmounts[c]}
+                            onChange={(e) => handleAmountChange(c, e.target.value)}
+                            placeholder="Amount"
+                        />
+                    </FieldGrid>
+                ))}
+
+                <TextField
+                    name="total_amount"
+                    label="Total Amount (incl. GST)"
+                    type="number"
+                    readOnly
+                    value={taxableAmount === '' ? '' : String(computedTotal)}
+                    placeholder="Calculated"
+                />
+
+                {roundOffEnabled && (
+                    <FieldGrid>
+                        <CurrencyInput
+                            name="round_off"
+                            label="Round Off"
+                            allowNegative
+                            fractionDigits={2}
+                            currency={settings?.base_currency || 'USD'}
+                            locale={settings?.document_language || 'en-US'}
+                            value={roundOff}
+                            onChange={setRoundOff}
+                            placeholder="±0.00"
+                            error={roundOffInvalid ?? undefined}
+                            hint="Positive or negative, e.g. -0.40"
+                        />
+                        <TextField
+                            name="final_payable_amount"
+                            label="Final Payable Amount"
+                            type="text"
+                            readOnly
+                            value={taxableAmount === '' ? '' : formatters.formatCurrency(finalPayable)}
+                            placeholder="Calculated"
+                        />
+                    </FieldGrid>
+                )}
 
                 <Select
                     name="po_id"

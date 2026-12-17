@@ -10,6 +10,7 @@ beforeEach(() => {
   inventoryService.setTenantId('t-1');
   inventoryService.setAccessToken('tok');
   vendorService.setUserId('user-1');
+  vendorService.clearLookupCache();
 });
 
 afterEach(() => {
@@ -45,6 +46,42 @@ describe('vendorService', () => {
     it('When API fails / Then throws error', async () => {
       mockFetch.mockReturnValue(jsonFail(500, 'Server error'));
       await expect(vendorService.getVendors()).rejects.toThrow('Server error');
+    });
+
+    it('When called twice within the TTL / Then one request serves both (cached lookup)', async () => {
+      mockFetch.mockReturnValue(jsonOk([{ id: 'v1' }]));
+      await vendorService.getVendors();
+      await vendorService.getVendors();
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('When called concurrently / Then requests coalesce into one', async () => {
+      mockFetch.mockReturnValue(jsonOk([{ id: 'v1' }]));
+      await Promise.all([vendorService.getVendors(), vendorService.getVendors()]);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('When a failed call is followed by a retry / Then the failure is not cached', async () => {
+      mockFetch.mockReturnValueOnce(jsonFail(500, 'boom')).mockReturnValueOnce(jsonOk([{ id: 'v1' }]));
+      await expect(vendorService.getVendors()).rejects.toThrow('boom');
+      const retry = await vendorService.getVendors();
+      expect(retry[0].id).toBe('v1');
+    });
+
+    it('When a vendor is created between reads / Then the next read refetches', async () => {
+      mockFetch.mockReturnValue(jsonOk([{ id: 'v1' }]));
+      await vendorService.getVendors();
+      await vendorService.createVendor({ name: 'N' });
+      await vendorService.getVendors();
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+    });
+
+    it('When clearLookupCache is called / Then the next read refetches', async () => {
+      mockFetch.mockReturnValue(jsonOk([{ id: 'v1' }]));
+      await vendorService.getVendors();
+      vendorService.clearLookupCache();
+      await vendorService.getVendors();
+      expect(mockFetch).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -101,6 +138,23 @@ describe('vendorService', () => {
         Promise.resolve({ ok: false, status: 500, json: () => Promise.reject(new Error('parse fail')) } as any)
       );
       await expect(vendorService.deleteVendor('v1')).rejects.toThrow('Request failed (500');
+    });
+  });
+
+  describe('Given restoreVendor / getArchivedVendors (Pulse 7e59196e)', () => {
+    it('When restoreVendor is called / Then it POSTs to /:id/restore', async () => {
+      mockFetch.mockReturnValue(jsonOk({ success: true }));
+      await vendorService.restoreVendor('v1');
+      const [url, opts] = mockFetch.mock.calls[0];
+      expect(url).toContain('/v1/vendors/v1/restore');
+      expect(opts.method).toBe('POST');
+    });
+
+    it('When getArchivedVendors is called / Then it GETs the archived list for the org', async () => {
+      mockFetch.mockReturnValue(jsonOk([{ id: 'v9' }]));
+      const rows = await vendorService.getArchivedVendors();
+      expect(mockFetch.mock.calls[0][0]).toContain('/archived');
+      expect(rows).toEqual([{ id: 'v9' }]);
     });
   });
 

@@ -7,12 +7,17 @@ import {
     Modal, ConfirmDialog, TextField, Textarea, Select, Checkbox, EmptyState, FieldGrid,
 } from '@so360/design-system';
 import { vendorService } from '../../services/vendorService';
-import { TableSkeleton } from '../../components/common/Skeleton';
 import { useAuth } from '../../hooks/useAuth';
 import { CreateInvoiceModal } from '../../components/vendors/CreateInvoiceModal';
 import { VendorBankAccountsSection } from '../../components/vendors/VendorBankAccountsSection';
-import { useActivity } from '@so360/shell-context';
+import { VendorProductsSection } from '../../components/vendors/VendorProductsSection';
+import { VendorDocumentsSection } from '../../components/vendors/VendorDocumentsSection';
+import { VendorActivitySection } from '../../components/vendors/VendorActivitySection';
+import { useActivity, useShellBridge } from '@so360/shell-context';
+import { isVendorMasterEnabled, missingLabels } from '../../utils/vendorMaster';
 import { useInventoryFormatters } from '../../utils/formatters';
+import { accountingLabel, accountingNotice, accountingStateOf, canRetrySync } from '../../utils/vendorInvoiceAccounting';
+import { procurementService } from '../../services/procurementService';
 
 interface VendorDetail {
     id: string;
@@ -50,6 +55,8 @@ const VendorDetailPage = () => {
     const navigate = useNavigate();
     const { can } = useAuth();
     const { recordActivity } = useActivity();
+    const shell = useShellBridge();
+    const vendorMasterOn = isVendorMasterEnabled(shell);
     const formatters = useInventoryFormatters();
     const [vendor, setVendor] = useState<VendorDetail | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -80,6 +87,23 @@ const VendorDetailPage = () => {
 
     // Invoice modal state
     const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
+    const [invoiceNotice, setInvoiceNotice] = useState<ReturnType<typeof accountingNotice> | null>(null);
+    const [retryingInvoiceId, setRetryingInvoiceId] = useState<string | null>(null);
+
+    /** Retry the Accounting bill for one invoice; one request at a time (Pulse aaf2b5d2). */
+    const retryInvoiceAccounting = async (invoiceId: string) => {
+        if (retryingInvoiceId) return;
+        setRetryingInvoiceId(invoiceId);
+        try {
+            const state = await procurementService.retryVendorInvoiceAccounting(invoiceId);
+            setInvoiceNotice(accountingNotice(state ?? null));
+        } catch {
+            setInvoiceNotice(accountingNotice(null));
+        } finally {
+            setRetryingInvoiceId(null);
+            fetchVendor();
+        }
+    };
 
     const fetchVendor = async () => {
         if (!id) return;
@@ -181,11 +205,7 @@ const VendorDetailPage = () => {
     const canManage = can('suppliers.create');
 
     if (isLoading) {
-        return (
-            <DetailPageTemplate title="Vendor" trail={[{ label: 'Vendors', to: '/vendors', onClick: () => navigate('/vendors') }]}>
-                <TableSkeleton />
-            </DetailPageTemplate>
-        );
+        return <DetailPageTemplate title="Vendor" trail={[{ label: 'Vendors', to: '/vendors', onClick: () => navigate('/vendors') }]} loading />;
     }
     if (!vendor && (error === NOT_FOUND_ERROR || !error)) {
         return (
@@ -221,6 +241,42 @@ const VendorDetailPage = () => {
                 ) : undefined}
                 sidePanel={(
                     <div className="flex flex-col gap-nb-4">
+                    {vendorMasterOn && (() => {
+                        // Vendor Master summary (Pulse 3fc12200): identity, tax ids and
+                        // onboarding gaps, with the full form one click away.
+                        const v: any = vendor;
+                        const p: any = profile ?? {};
+                        const onboarding = v.onboarding ?? {};
+                        const missing: string[] = onboarding.missing ?? [];
+                        return (
+                            <Card
+                                title="Vendor profile"
+                                data-testid="vendor-master-card"
+                                actions={can('suppliers.update') ? (
+                                    <Button variant="ghost" size="sm" onClick={() => navigate(`/vendors/${vendor.id}/edit`)}>
+                                        {missing.length ? 'Complete profile' : 'Edit profile'}
+                                    </Button>
+                                ) : undefined}
+                            >
+                                {missing.length > 0 && (
+                                    <Alert variant="warning" title={onboarding.status === 'draft' ? 'Onboarding incomplete' : 'Profile incomplete'}>
+                                        {`Missing: ${missingLabels(missing).join(', ')}.`}
+                                    </Alert>
+                                )}
+                                <DescriptionList
+                                    items={[
+                                        { label: 'Vendor code', value: p.vendor_code || 'Not assigned' },
+                                        { label: 'Status', value: onboarding.status === 'draft' ? 'Draft' : 'Active' },
+                                        { label: 'Legal name', value: v.legal_entity_name || 'Not provided' },
+                                        { label: 'GSTIN', value: v.gst_number || 'Not provided' },
+                                        { label: 'PAN', value: v.pan_number || 'Not provided' },
+                                        { label: 'Credit period', value: p.credit_days != null ? `${p.credit_days} days` : 'Not set' },
+                                        { label: 'TDS section', value: p.tds_applicable ? (p.tds_section || 'Not set') : 'Not applicable' },
+                                    ]}
+                                />
+                            </Card>
+                        );
+                    })()}
                     <Card title="Contact">
                         <DescriptionList
                             items={[
@@ -258,6 +314,8 @@ const VendorDetailPage = () => {
                         {canManage && <p className="mt-1 text-nb-overline text-fg-subtle">Click to rate</p>}
                         <p className="mt-2 text-sm text-fg-muted">Payment Terms: {profile?.payment_terms || 'Not set'}</p>
                     </Card>
+                    {/* Recent activity closes the rail (Comb RecordPage order); flag-gated inside. */}
+                    {id && <VendorActivitySection vendorId={id} />}
                     </div>
                 )}
                 overflowActions={canManage ? [
@@ -266,7 +324,9 @@ const VendorDetailPage = () => {
                 ] : undefined}
             >
                 <div className="flex flex-col gap-nb-4">
+                        {id && <VendorProductsSection vendorId={id} />}
                         {id && <VendorBankAccountsSection vendorId={id} />}
+                        {id && <VendorDocumentsSection vendorId={id} />}
 
                         <Card title="Purchase orders">
                             <DataTable
@@ -284,6 +344,11 @@ const VendorDetailPage = () => {
                         </Card>
 
                         <Card title="Vendor invoices">
+                            {invoiceNotice && (
+                                <Alert variant={invoiceNotice.variant} title="Accounting" data-testid="vendor-invoice-accounting-notice">
+                                    {invoiceNotice.message}
+                                </Alert>
+                            )}
                             <DataTable
                                 data-testid="vendor-invoices-table"
                                 rowKey={(inv: any) => inv.id}
@@ -294,6 +359,34 @@ const VendorDetailPage = () => {
                                     { key: 'status', header: 'Status', render: (inv: any) => <StatusBadge status={inv.status} /> },
                                     { key: 'due_date', header: 'Due Date', render: (inv: any) => (inv.due_date ? formatters.formatDate(inv.due_date) : '--') },
                                     { key: 'total_amount', header: 'Amount', align: 'right', render: (inv: any) => formatters.formatCurrency(inv.total_amount ?? 0) },
+                                    {
+                                        key: 'accounting', header: 'Accounting',
+                                        render: (inv: any) => {
+                                            const state = accountingStateOf(inv);
+                                            return (
+                                                <>
+                                                    <StatusBadge status={accountingLabel(state)} />
+                                                    {state?.sync_status === 'failed' && (state.last_attempt_at ?? state.synced_at) && (
+                                                        <div className="text-fg-muted text-nb-sm" data-testid={`last-attempt-${inv.id}`}>
+                                                            Last attempt {formatters.formatDateTime((state.last_attempt_at ?? state.synced_at) as string)}
+                                                        </div>
+                                                    )}
+                                                    {can('vendor_invoices.create') && canRetrySync(state) && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            data-testid={`retry-accounting-${inv.id}`}
+                                                            loading={retryingInvoiceId === inv.id}
+                                                            disabled={retryingInvoiceId !== null}
+                                                            onClick={() => retryInvoiceAccounting(inv.id)}
+                                                        >
+                                                            Retry
+                                                        </Button>
+                                                    )}
+                                                </>
+                                            );
+                                        },
+                                    },
                                     {
                                         key: 'attachment_url', header: 'Attachment', align: 'center',
                                         render: (inv: any) => inv.attachment_url ? (
@@ -313,7 +406,7 @@ const VendorDetailPage = () => {
                 onClose={() => setIsInvoiceModalOpen(false)}
                 vendorId={id!}
                 vendorPOs={vendor.purchase_orders || []}
-                onSuccess={() => { setIsInvoiceModalOpen(false); fetchVendor(); }}
+                onSuccess={(result) => { setIsInvoiceModalOpen(false); setInvoiceNotice(accountingNotice(accountingStateOf(result))); fetchVendor(); }}
             />
 
             <Modal
@@ -367,7 +460,7 @@ const VendorDetailPage = () => {
             <ConfirmDialog
                 open={showDeleteConfirm}
                 title="Delete Vendor"
-                message={`Are you sure you want to delete ${vendor.name}? Vendors with purchase orders or invoices cannot be deleted.`}
+                message={`Are you sure you want to delete ${vendor.name}? A vendor with purchase orders, invoices or bills is removed from active use and its history is kept; an administrator can restore it.`}
                 intent="danger"
                 confirmLabel={isDeleting ? 'Deleting...' : 'Delete'}
                 onConfirm={handleDeleteVendor}

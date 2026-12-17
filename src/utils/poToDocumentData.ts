@@ -6,7 +6,7 @@ interface POLine {
     unit_price?: number;
     tax_rate?: number;
     tax_amount?: number;
-    items?: { name?: string; sku?: string };
+    items?: { name?: string; sku?: string } | null;
 }
 
 interface PO {

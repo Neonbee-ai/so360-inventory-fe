@@ -2,11 +2,13 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, Plus, ChevronRight } from 'lucide-react';
 import { inventoryService } from '../services/inventoryService';
+import { errorMessage } from '../services/clientAsnService';
 import { useAuth } from '../hooks/useAuth';
+import { useShellBridge } from '@so360/shell-context';
 import CategoryTreeView from '../components/categories/CategoryTreeView';
 import { buildCategoryTree } from '../utils/categoryTree';
 import ItemAttributeSettingsSection from '../components/settings/ItemAttributeSettingsSection';
-import { Alert, Button, IconButton, SettingsCard, SettingsPageTemplate, Skeleton, Switch, TextField, useConfirm } from '@so360/design-system';
+import { Alert, Button, Cluster, IconButton, SettingsCard, SettingsPageTemplate, Stack, Switch, TextField, useConfirm } from '@so360/design-system';
 
 interface UomItem {
     id: string;
@@ -54,6 +56,13 @@ const SettingsPage = () => {
     const [allowNegativeStock, setAllowNegativeStock] = useState(false);
     const [autoApproveTransfers, setAutoApproveTransfers] = useState(false);
     const [togglingLogic, setTogglingLogic] = useState(false);
+    const [asnTolerance, setAsnTolerance] = useState('0');
+    const [savedAsnTolerance, setSavedAsnTolerance] = useState('0');
+    const [savingTolerance, setSavingTolerance] = useState(false);
+    const shell = useShellBridge();
+    const clientInboundOn = shell?.isFeatureEnabled?.('submodule:inventory:client_inbound') === true;
+    const toleranceValue = Number(asnTolerance);
+    const toleranceInvalid = asnTolerance.trim() === '' || !Number.isFinite(toleranceValue) || toleranceValue < 0 || toleranceValue > 100;
 
     const fetchSettings = async () => {
         try {
@@ -65,6 +74,9 @@ const SettingsPage = () => {
             setSettings(data);
             setAllowNegativeStock(defaults.allow_negative_stock);
             setAutoApproveTransfers(defaults.auto_approve_transfers);
+            const tolerance = String((defaults as { asn_over_receipt_tolerance_pct?: number }).asn_over_receipt_tolerance_pct ?? 0);
+            setAsnTolerance(tolerance);
+            setSavedAsnTolerance(tolerance);
             setError(null);
         } catch (err: any) {
             setError(err.message || 'Failed to load settings');
@@ -86,6 +98,23 @@ const SettingsPage = () => {
             setError(err.message || 'Failed to update setting');
         } finally {
             setTogglingLogic(false);
+        }
+    };
+
+    const handleSaveTolerance = async () => {
+        if (toleranceInvalid) return;
+        setSavingTolerance(true);
+        setError(null);
+        try {
+            await inventoryService.updateOrgDefaultLogic({ asn_over_receipt_tolerance_pct: toleranceValue });
+            setSavedAsnTolerance(String(toleranceValue));
+            setAsnTolerance(String(toleranceValue));
+            setSuccess(true);
+            setTimeout(() => setSuccess(false), 3000);
+        } catch (err: unknown) {
+            setError(errorMessage(err, 'Failed to update setting'));
+        } finally {
+            setSavingTolerance(false);
         }
     };
 
@@ -157,14 +186,30 @@ const SettingsPage = () => {
         }
     };
 
-    if (isLoading) return <div className="p-nb-6" aria-busy="true"><Skeleton variant="rect" /></div>;
-
     return (
-        <SettingsPageTemplate trail={[]} title="Inventory Settings" description="Configure units, categories, and module defaults">
+        <SettingsPageTemplate loading={isLoading} trail={[]} title="Inventory Settings" description="Configure units, categories, and module defaults">
             {confirmDialog}
             <div className="flex flex-col gap-nb-4">
                 {error && <Alert variant="error">{error}</Alert>}
                 {success && <Alert variant="success">Settings updated successfully</Alert>}
+
+                {can('items.update') && (
+                    <SettingsCard title="Demand coverage" description="Where stock is netted against demand, default lead time and the consolidation window">
+                        <Button variant="secondary" size="sm" onClick={() => navigate('/inventory/settings/coverage')}>Open coverage settings</Button>
+                    </SettingsCard>
+                )}
+
+                {can('purchase_orders.approve') && (
+                    <SettingsCard title="Purchase order approvals" description="Approval rules, separation of duties, budget control, delegations and amendment tolerances">
+                        <Button variant="secondary" size="sm" onClick={() => navigate('/inventory/settings/approvals')}>Open approval settings</Button>
+                    </SettingsCard>
+                )}
+
+                {can('items.update') && (
+                    <SettingsCard title="Quote evaluation" description="Scoring weights, landed-cost policy, exchange-rate date and award approval threshold">
+                        <Button variant="secondary" size="sm" onClick={() => navigate('/inventory/settings/evaluation')}>Open evaluation settings</Button>
+                    </SettingsCard>
+                )}
 
                 <SettingsCard title="Units of Measure (UoM)" description="Define standard units for stocks and services (e.g., Pcs, KG, Hrs)">
                     <div className="flex flex-wrap gap-nb-2 items-center">
@@ -267,6 +312,30 @@ const SettingsPage = () => {
                         />
                     </div>
                 </SettingsCard>
+
+                {clientInboundOn && (
+                    <SettingsCard title="Client inbound" description="Receiving against client advance shipping notices (ASN)">
+                        <Stack gap="default">
+                            <TextField
+                                name="asn-over-receipt-tolerance"
+                                type="number"
+                                label="Over-receipt tolerance (%)"
+                                hint="Receiving more than expected beyond this percentage of the ASN line is refused. 0 allows no over-receipt."
+                                min={0}
+                                max={100}
+                                step="0.01"
+                                value={asnTolerance}
+                                error={toleranceInvalid ? 'Enter a number from 0 to 100' : undefined}
+                                onChange={(e) => setAsnTolerance(e.target.value)}
+                            />
+                            <Cluster justify="end">
+                                <Button variant="primary" size="sm" onClick={handleSaveTolerance} disabled={savingTolerance || toleranceInvalid || asnTolerance === savedAsnTolerance}>
+                                    {savingTolerance ? 'Saving...' : 'Save'}
+                                </Button>
+                            </Cluster>
+                        </Stack>
+                    </SettingsCard>
+                )}
 
                 <p className="text-nb-caption text-fg-subtle text-center">
                     Note: These settings apply globally to the <b>Neonbee Inventory</b>.

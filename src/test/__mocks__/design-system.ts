@@ -28,7 +28,7 @@ export const Select = ({ value, onChange, options = [], placeholder, label, hint
     options.map((o: any) => React.createElement('option', { key: String(o.value), value: o.value, disabled: o.disabled }, o.label)));
   return label || error ? React.createElement('div', null, label ? React.createElement('label', { htmlFor: el?.props?.id ?? `f-${name}` }, label) : null, el, error ? React.createElement('p', { role: 'alert' }, error) : null) : el;
 };
-export const Modal = ({ open, onClose, title, description, footer, children, dismissible = true, 'data-testid': testId }: any) => {
+export const Modal = ({ open, onClose, title, description, footer, children, dismissible = true, formId, submitLabel = 'Save', cancelLabel = 'Cancel', submitLoading = false, submitDisabled = false, 'data-testid': testId }: any) => {
   React.useEffect(() => {
     if (!open || !dismissible) return;
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose?.(); };
@@ -43,7 +43,11 @@ export const Modal = ({ open, onClose, title, description, footer, children, dis
         description ? React.createElement('div', null, description) : null,
         React.createElement('button', { type: 'button', 'aria-label': 'Close', disabled: !dismissible, onClick: dismissible ? onClose : undefined }, 'x'),
         React.createElement('div', null, children),
-        footer ? React.createElement('div', null, footer) : null))
+        footer ? React.createElement('div', null, footer)
+          : formId ? React.createElement('div', null,
+            React.createElement('button', { type: 'button', disabled: submitLoading || !dismissible, onClick: onClose }, cancelLabel),
+            React.createElement('button', { type: 'submit', form: formId, disabled: submitDisabled || submitLoading }, submitLabel))
+          : null))
     : null;
 };
 export const Drawer = ({ isOpen, onClose, title, subtitle, footer, toolbar, children, name, 'data-testid': testId }: any) => {
@@ -54,7 +58,7 @@ export const Drawer = ({ isOpen, onClose, title, subtitle, footer, toolbar, chil
     return () => document.removeEventListener('keydown', h);
   }, [isOpen, onClose]);
   return isOpen
-    ? React.createElement('aside', { role: 'dialog', 'aria-label': typeof title === 'string' ? title : undefined, 'data-testid': testId ?? (name ? `drawer-${name}` : undefined) },
+    ? React.createElement('aside', { role: 'dialog', 'data-comb': 'drawer', 'aria-label': typeof title === 'string' ? title : undefined, 'data-testid': testId ?? (name ? `drawer-${name}` : undefined) },
         React.createElement('h2', null, title),
         subtitle ? React.createElement('p', null, subtitle) : null,
         React.createElement('button', { type: 'button', 'aria-label': 'Close', onClick: onClose }, 'x'),
@@ -155,36 +159,48 @@ export const Trail = ({ trail, onBack, backLabel }: any) => {
 // Comb page templates — slots render in template order with data-slot markers so specs can assert layout contract.
 const slot = (name: string, node: any) => (node ? React.createElement('div', { 'data-slot': name }, node) : null);
 export const ListPageTemplate = (p: any) =>
-  React.createElement('div', { 'data-template': 'list' },
+  React.createElement('div', { 'data-template': 'list', 'aria-busy': p.loading || undefined },
+    mirrorStatus(p.loading),
+    mirrorNotice(p.notice),
     React.createElement('header', { 'data-slot': 'header' },
-      React.createElement(Trail, p), React.createElement('h1', null, p.title), p.count != null ? React.createElement('span', { 'data-slot': 'count' }, p.count) : null,
+      React.createElement(Trail, p), React.createElement('h1', null, p.title), p.description ? React.createElement('p', { 'data-slot': 'description' }, p.description) : null, p.count != null ? React.createElement('span', { 'data-slot': 'count' }, p.count) : null,
+      mirrorQuota(p.quota),
       slot('primary', p.primaryAction), slot('secondary', p.headerSecondaryActions), slot('overflow', Array.isArray(p.overflowActions) ? p.overflowActions.map((a: any) => React.createElement('button', { key: a.label, onClick: a.onSelect }, a.label)) : p.overflowActions)),
     slot('kpis', p.kpis),
     React.createElement('div', { 'data-slot': 'toolbar' }, p.views ? React.createElement('div', { 'data-slot': 'views' }, p.views) : null, p.search, p.filterConfig ? React.createElement(ListFilters, p.filterConfig) : null, p.filters, p.toolbar, p.toolbarEnd),
-    p.loading ? React.createElement('div', { 'data-slot': 'skeleton' }) : null,
-    !p.loading && p.isEmpty ? React.createElement('div', { 'data-slot': 'empty' }, p.empty) : null,
-    !p.loading && p.isFilteredEmpty ? React.createElement('div', { 'data-slot': 'filtered-empty' }, React.createElement('button', { onClick: p.onClearFilters }, 'Clear filters')) : null,
-    !p.isEmpty ? p.children : null,
+    p.loading ? Skeleton.Table({ announce: false, 'data-slot': 'loading', count: p.loadingRows, itemTestId: 'list-skeleton-row' }) : [
+      (p.isEmpty ?? p.empty !== undefined) ? React.createElement('div', { key: 'empty', 'data-slot': 'empty' }, p.empty) : null,
+      p.isFilteredEmpty ? React.createElement('div', { key: 'fe', 'data-slot': 'filtered-empty' }, React.createElement('button', { onClick: p.onClearFilters }, 'Clear filters')) : null,
+      !(p.isEmpty ?? p.empty !== undefined) ? React.createElement(React.Fragment, { key: 'children' }, p.children) : null],
     slot('pagination', p.pagination));
 export const DetailPageTemplate = (p: any) =>
-  React.createElement('div', { 'data-template': 'detail' },
+  React.createElement('div', { 'data-template': 'detail', 'aria-busy': p.loading || undefined },
+    mirrorStatus(p.loading),
+    mirrorNotice(p.notice),
     React.createElement('header', { 'data-slot': 'header' },
       React.createElement(Trail, p),
-      React.createElement('h1', null, p.title), slot('status', p.status), slot('meta', p.meta),
+      React.createElement('h1', null, p.title), slot('status', p.status), slot('meta', p.meta), mirrorQuota(p.quota),
       slot('secondary', p.secondaryActions && React.createElement(React.Fragment, null, ...p.secondaryActions)),
       slot('primary', p.primaryAction),
       slot('overflow', p.overflowActions && p.overflowActions.map((a: any) =>
         React.createElement('button', { key: a.label, onClick: a.onSelect, disabled: a.disabled, 'data-danger': String(!!a.danger) }, a.label)))),
     p.tabs ? React.createElement('div', { 'data-slot': 'tabs', role: 'tablist' }, p.tabs.map((t: any) =>
       React.createElement('button', { key: t.id, role: 'tab', 'aria-selected': t.id === p.activeTab, onClick: () => p.onTabChange?.(t.id) }, t.label))) : null,
-    p.loading ? React.createElement('div', { 'data-slot': 'skeleton' }) : null,
-    React.createElement('main', { 'data-slot': 'main' }, p.children),
-    slot('rail', p.sidePanel));
+    p.loading && !(p.tabs && p.tabs.length) && p.loadingTabs > 0 ? Skeleton.Tabs({ announce: false, 'data-slot': 'tabs-loading' }) : null,
+    p.loading ? Skeleton.Detail({ announce: false, 'data-slot': 'loading', itemTestId: 'detail-skeleton-block' }) : React.createElement('main', { 'data-slot': 'main' }, p.children),
+    slot('rail', p.sidePanel),
+    p.loading && !p.sidePanel && p.loadingAside ? Skeleton.Aside({ announce: false, 'data-slot': 'side-panel-loading' }) : null);
 export const FormPageTemplate = (p: any) =>
-  React.createElement('div', { 'data-template': 'form' },
+  React.createElement('div', { 'data-template': 'form', 'aria-busy': p.loading || undefined },
+    mirrorStatus(p.loading),
+    mirrorNotice(p.notice),
     React.createElement('header', { 'data-slot': 'header' }, React.createElement(Trail, p), React.createElement('h1', null, p.title), p.description ? React.createElement('p', null, p.description) : null),
-    (p.sections ?? []).map((sec: any) => React.createElement('section', { key: sec.id, 'data-slot': 'section' }, React.createElement('h2', null, sec.title), sec.content)),
-    p.children,
+    p.loading ? Skeleton.Form({ announce: false, 'data-slot': 'loading' }) : [
+      (p.sections ?? []).map((sec: any) => React.createElement('section', { key: sec.id, 'data-slot': 'section' }, React.createElement('h2', null, sec.title), sec.content)),
+      // like the real template: a `formId` wraps the body in that <form>, so submit buttons with form={formId} work
+      p.formId
+        ? React.createElement('form', { id: p.formId, onSubmit: (e: any) => { e.preventDefault(); p.onSubmit?.(e); } }, p.children)
+        : p.children],
     React.createElement('footer', { 'data-slot': 'footer' }, p.destructiveAction,
       p.onCancel ? React.createElement('button', { type: 'button', onClick: p.onCancel }, p.cancelLabel ?? 'Cancel') : null, p.secondaryAction, p.primaryAction));
 export const EmptyState = ({ title, description, action }: any) =>
@@ -198,21 +214,63 @@ export const Tabs = ({ items = [], value, onChange, end }: any) =>
     items.map((t: any) =>
       React.createElement('button', { key: t.id, role: 'tab', 'aria-selected': t.id === value, onClick: () => onChange?.(t.id) }, t.icon, t.label)),
     end ? React.createElement('div', { 'data-slot': 'tabs-end' }, end) : null);
-export const Skeleton = () => React.createElement('div', { 'data-testid': 'skeleton' });
+// ---- Mirrors of packages/design-system: Skeleton presets, PageNotice, QuotaChip, PageContainer loading status ----
+const mkEl = React.createElement;
+const skAnnounce = (p: any) => (p.announce === false ? null : mkEl('span', { className: 'sr-only' }, 'Loading…'));
+const skItems = (n: number, id: string) => Array.from({ length: n }, (_, i) => mkEl('div', { key: i, 'data-testid': id, 'aria-hidden': 'true' }));
+const skPreset = (name: string, item: string | null, dflt: number) => (props: any = {}) =>
+  mkEl('div', {
+    'data-testid': props['data-testid'] ?? `skeleton-${name}`, 'data-slot': props['data-slot'], 'data-comb-path': props['data-comb-path'],
+    role: props.announce === false ? undefined : 'status', 'aria-busy': 'true', className: props.className,
+  }, skAnnounce(props), item ? skItems(Math.max(1, Math.floor(props.count ?? dflt)), props.itemTestId ?? item) : null);
+const SkeletonBase = ({ variant = 'text', lines = 1, announce = true, ...rest }: any = {}) =>
+  mkEl('div', { 'data-testid': rest['data-testid'] ?? `skeleton-${variant}`, 'aria-busy': 'true' }, announce ? mkEl('span', { className: 'sr-only' }, 'Loading…') : null,
+    Array.from({ length: variant === 'text' ? Math.max(1, lines) : 1 }, (_, i) => mkEl('div', { key: i, 'data-testid': 'skeleton-item', 'aria-hidden': 'true' })));
+export const Skeleton = Object.assign(SkeletonBase, {
+  Table: skPreset('table', 'skeleton-row', 6), Cards: skPreset('cards', 'skeleton-card', 3), Form: skPreset('form', 'skeleton-field', 6),
+  Fields: skPreset('fields', 'skeleton-field', 4), Detail: skPreset('detail', 'skeleton-block', 3), Kpis: skPreset('kpis', 'skeleton-kpi', 4),
+  Settings: skPreset('settings', 'skeleton-settings-card', 2), List: skPreset('list', 'skeleton-list-item', 8), Dashboard: skPreset('dashboard', null, 0),
+  Canvas: skPreset('canvas', null, 0), Header: skPreset('header', null, 0), Toolbar: skPreset('toolbar', null, 0),
+  Tabs: skPreset('tabs', null, 0), Aside: skPreset('aside', null, 0), Page: skPreset('page', null, 0),
+});
+/** PageNotice: a node or array; falsy entries dropped; several stack. */
+const mirrorNotice = (notice: any) => {
+  if (!notice) return null;
+  const items = React.Children.toArray(notice).filter((c: any) => c !== '');
+  if (items.length === 0) return null;
+  if (items.length === 1) return mkEl('div', { 'data-slot': 'notice' }, items[0]);
+  return mkEl('div', { 'data-slot': 'notice', 'data-stacked': 'true' }, items.map((c: any, i: number) => mkEl('div', { key: i, 'data-slot': 'notice-item' }, c)));
+};
+const quotaNum = (v: number) => (v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : v >= 1_000 ? `${(v / 1_000).toFixed(1)}K` : String(Number.isInteger(v) ? v : Math.round(v * 100) / 100));
+/** QuotaChip: `quota` object -> chip with a role=meter; any other node renders as-is. */
+const mirrorQuota = (q: any) => {
+  if (!q) return null;
+  if (React.isValidElement(q) || typeof q !== 'object' || !('label' in q) || !('used' in q)) return q;
+  const { label, used, limit, isUnlimited = false, warnAt = 0.8, onUpgrade, onBuyMore, showBuyMore = false, upgradeLabel = 'Upgrade' } = q as any;
+  const ratio = limit > 0 ? used / limit : used > 0 ? 1 : 0;
+  const upgrade = onUpgrade ?? onBuyMore;
+  const name = isUnlimited ? `${label}: ${used} used, unlimited` : `${label}: ${used} of ${limit} used`;
+  return mkEl('span', { 'data-slot': 'quota', 'data-testid': (q as any)['data-testid'] ?? 'quota-chip', 'data-tone': isUnlimited ? 'unlimited' : ratio >= 1 ? 'danger' : ratio >= warnAt ? 'warning' : 'normal' },
+    mkEl('span', null, label), mkEl('span', null, isUnlimited ? `${quotaNum(used)} / ∞` : `${quotaNum(used)} / ${quotaNum(limit)}`),
+    isUnlimited ? mkEl('span', { className: 'sr-only' }, name) : mkEl('span', { role: 'meter', 'aria-label': name, 'aria-valuemin': 0, 'aria-valuemax': Math.max(limit, 1), 'aria-valuenow': Math.min(used, Math.max(limit, 1)) }),
+    upgrade && !isUnlimited && (showBuyMore || ratio >= warnAt) ? mkEl('button', { type: 'button', 'data-slot': 'quota-upgrade', onClick: upgrade }, upgradeLabel) : null);
+};
+/** PageContainer: aria-busy + the ONE sr-only "Loading…" status while a template is loading. */
+const mirrorStatus = (loading: any) => (loading ? mkEl('span', { role: 'status', 'data-testid': 'page-loading-status', className: 'sr-only' }, 'Loading…') : null);
 export const DashboardPageTemplate = (p: any) =>
-  React.createElement('div', { 'data-template': 'dashboard' },
+  React.createElement('div', { 'data-template': 'dashboard', 'aria-busy': p.loading || undefined }, mirrorStatus(p.loading), mirrorNotice(p.notice),
     React.createElement('header', { 'data-slot': 'header' },
       React.createElement(Trail, p), React.createElement('h1', null, p.title), p.description ? React.createElement('p', null, p.description) : null,
       slot('meta', p.meta), slot('secondary-actions', p.secondaryActions), slot('primary-action', p.primaryAction)),
     slot('filters', p.filters), slot('toolbar-end', p.toolbarEnd),
-    slot('kpis', p.kpis), slot('primary', p.primary), slot('secondary', p.secondary), slot('bottom', p.bottom), p.children);
+    p.loading ? Skeleton.Dashboard({ announce: false, 'data-slot': 'loading' }) : [slot('kpis', p.kpis), slot('primary', p.primary), slot('secondary', p.secondary), slot('bottom', p.bottom), p.children]);
 export const SettingsPageTemplate = (p: any) =>
-  React.createElement('div', { 'data-template': 'settings' },
+  React.createElement('div', { 'data-template': 'settings', 'aria-busy': p.loading || undefined }, mirrorStatus(p.loading), mirrorNotice(p.notice),
     React.createElement('header', { 'data-slot': 'header' }, React.createElement(Trail, p), React.createElement('h1', null, p.title),
       p.description ? React.createElement('p', null, p.description) : null, slot('primary-action', p.primaryAction)),
     React.createElement('nav', { 'data-slot': 'sections', role: 'tablist' }, (p.sections ?? []).map((s: any) =>
       React.createElement('button', { key: s.id, role: 'tab', 'aria-selected': s.id === p.activeSection, onClick: () => p.onSectionChange?.(s.id) }, s.label))),
-    React.createElement('main', { 'data-slot': 'main' }, p.children));
+    p.loading && !p.keepChildrenWhileLoading ? Skeleton.Settings({ announce: false, 'data-slot': 'loading' }) : React.createElement('main', { 'data-slot': 'main' }, p.children));
 export const SettingsCard = (p: any) =>
   React.createElement('section', null, p.title ? React.createElement('h2', null, p.title) : null, p.actions ? React.createElement('div', { 'data-slot': 'card-actions' }, p.actions) : null, p.children);
 const slugifyId = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -242,7 +300,7 @@ export const KpiCard = ({ label, value, hint, onClick, 'data-testid': testId }: 
 export const KpiGrid = ({ children }: any) => React.createElement('div', null, children);
 export const CountUp = ({ value }: any) => React.createElement(React.Fragment, null, String(value));
 export const useCountUp = (target: number) => target;
-export const StatusBadge = ({ status, 'data-testid': testId }: any) => React.createElement('span', { 'data-testid': testId }, status);
+export const StatusBadge = ({ status, label, 'data-testid': testId }: any) => React.createElement('span', { 'data-testid': testId }, label ?? status);
 export const Alert = ({ title, children, variant, action, 'data-testid': testId }: any) =>
     React.createElement('div', { role: 'alert', 'data-variant': variant, 'data-testid': testId }, title ? React.createElement('p', null, title) : null, children,
         action ? React.createElement('button', { type: 'button', onClick: action.onClick }, action.label) : null);
@@ -275,8 +333,10 @@ export const DatePicker = ({ label, hint: _h, error, size: _sz, name, onChange, 
 export const DateInput = DatePicker;
 export const TimePicker = ({ label, hint: _h, error, size: _sz, name, onChange, format: _f, step: _st, minTime: _mi, maxTime: _ma, ...rest }: any) =>
   fieldWrap(name, label, error, React.createElement('input', { id: rest.id ?? (label ? `f-${name}` : undefined), name, type: 'time', onChange: (e: any) => onChange?.(e.target.value), ...rest }));
-export const Checkbox = ({ label, description: _d, indeterminate: _i, name, ...rest }: any) =>
-  React.createElement('label', null, React.createElement('input', { type: 'checkbox', name, ...rest }), label);
+export const Checkbox = ({ label, description, indeterminate: _i, hideLabel: _h, name, ...rest }: any) =>
+  React.createElement(React.Fragment, null,
+    React.createElement('label', null, React.createElement('input', { type: 'checkbox', name, ...rest }), label),
+    description ? React.createElement('span', { 'data-slot': 'description' }, description) : null);
 export const Switch = ({ label, name, checked, onCheckedChange, disabled, 'data-testid': testId, ...rest }: any) =>
   React.createElement('button', { type: 'button', role: 'switch', name, 'aria-checked': !!checked, 'aria-label': label, disabled, 'data-testid': testId, onClick: () => onCheckedChange?.(!checked), ...rest });
 export const RadioGroup = ({ name, label, options = [], value, onChange, disabled, 'data-testid': testId }: any) =>
@@ -317,6 +377,9 @@ export const DateTimePicker = ({ label, hint: _h, error, name, onChange, default
 // ---- Comb layout primitives: passthrough wrappers carrying data-testid / className ----
 const passthrough = (defaultTestId: string, tag = 'div') => ({ children, className, 'data-testid': testId, as, ...rest }: any) =>
   React.createElement(as || tag, { className, 'data-testid': testId ?? defaultTestId, ...(rest['aria-label'] ? { 'aria-label': rest['aria-label'] } : {}) }, children);
+/** Comb Text stand-in: renders its children in a span (or `as`), keeping className / data-testid. */
+export const Text = ({ children, className, as, 'data-testid': testId }: any) =>
+  React.createElement(as || 'span', { className, 'data-testid': testId }, children);
 export const GridItem = passthrough('grid-item');
 export const Grid: any = passthrough('grid');
 Grid.Item = GridItem;
@@ -426,7 +489,19 @@ export const FileUpload = ({ label, name, accept, multiple, onChange, onReject, 
         if (ok.length !== all.length) onReject?.(all.filter(f => !ok.includes(f)).map(file => ({ file, reason: 'type', message: `${file.name}: file type not allowed` })));
         if (ok.length) onChange?.(ok);
       } })));
-export const Combobox = ({ label, name, options = [], value, onChange, placeholder, error, disabled, 'data-testid': testId, 'aria-label': ariaLabel }: any) =>
+/** Async variant (loadOptions): a text box that searches and lists results as buttons; real DS Combobox behaves the same for the specs. */
+const AsyncCombobox = ({ label, name, value, onChange, loadOptions, placeholder, error, clearable }: any) => {
+  const [q, setQ] = React.useState('');
+  const [res, setRes] = React.useState<any[]>([]);
+  const [open, setOpen] = React.useState(false);
+  const search = (t: string) => { setQ(t); setOpen(true); loadOptions(t).then(setRes); };
+  return fieldWrap(name, label, error, h('div', null,
+    h('input', { id: `f-${name}`, name, 'aria-label': label ? undefined : placeholder, placeholder, value: open ? q : (value ?? ''), onFocus: () => { setOpen(true); loadOptions('').then(setRes); }, onChange: (e: any) => search(e.target.value) }),
+    open ? h('ul', null, res.map((o: any) => h('li', { key: o.value }, h('button', { type: 'button', onClick: () => { onChange?.(o.value, o); setOpen(false); setQ(''); } }, `${o.label} - ${o.description ?? ''}`)))) : null,
+    clearable && value ? h('button', { type: 'button', 'aria-label': 'Clear', onClick: () => onChange?.(null, null) }, 'x') : null));
+};
+export const Combobox = (props: any) => props.loadOptions ? h(AsyncCombobox, props) : SyncCombobox(props);
+const SyncCombobox = ({ label, name, options = [], value, onChange, placeholder, error, disabled, 'data-testid': testId, 'aria-label': ariaLabel }: any) =>
   fieldWrap(name, label, error, h('select', { id: label ? `f-${name}` : undefined, name, disabled, 'aria-label': ariaLabel ?? (label ? undefined : placeholder), 'data-testid': testId, value: value ?? '',
     onChange: (e: any) => onChange?.(e.target.value || null) }, h('option', { value: '' }, placeholder ?? ''), options.map((o: any) => h('option', { key: String(o.value), value: o.value, disabled: o.disabled }, o.label))));
 export const Chip = ({ children, selected, onSelectedChange, onClick, onRemove, removeLabel = 'Remove', disabled, 'data-testid': testId }: any) =>
@@ -453,3 +528,61 @@ export const SectionCard = Card;
 export const ChoiceCardGrid = passthrough('choice-card-grid');
 export const SelectableCard = ({ children, selected, onClick, onSelect, 'data-testid': testId }: any) =>
   h('button', { type: 'button', 'aria-pressed': !!selected, 'data-testid': testId, onClick: onClick ?? onSelect }, children);
+
+export const MultiSelect = ({ label, name, options = [], value = [], onChange, 'data-testid': testId }: any) =>
+  React.createElement('div', { role: 'group', 'aria-label': label, 'data-testid': testId ?? `multi-${name}` },
+    options.map((o: any) => React.createElement('label', { key: o.value },
+      React.createElement('input', { type: 'checkbox', name, value: o.value, checked: value.includes(o.value),
+        onChange: (e: any) => onChange?.(e.target.checked ? [...value, o.value] : value.filter((v: string) => v !== o.value)) }), o.label)));
+
+// Mirrors the real FilePickerTrigger: the trigger plus a hidden file input
+// (`name` doubles as the automation id), firing onFiles with picked files.
+export const FilePickerTrigger = ({ accept, name = 'file', onFiles, children, 'data-testid': testId }: any) => {
+  const ref = React.useRef<HTMLInputElement | null>(null);
+  const open = () => ref.current?.click();
+  const trigger = typeof children === 'function'
+    ? children(open)
+    : React.cloneElement(children, { onClick: (e: any) => { children.props?.onClick?.(e); open(); } });
+  return React.createElement(React.Fragment, null, trigger,
+    React.createElement('input', {
+      ref, type: 'file', accept, name, hidden: true, 'data-testid': testId,
+      onChange: (e: any) => { const files = Array.from(e.target.files ?? []); if (files.length) onFiles(files); },
+    }));
+};
+
+// ---- Wizard / Timeline / PeopleSelector (mirror the real DS behaviour the pages rely on) ----
+export const WizardPageTemplate = ({ loading = false, title, description, steps = [], onFinish, onCancel, cancelLabel = 'Cancel', backLabel = 'Back', nextLabel = 'Next', finishLabel = 'Finish', finishing = false, current, initialStep = 0, onStepChange }: any) => {
+  const [inner, setInner] = React.useState(initialStep);
+  const [error, setError] = React.useState<string | null>(null);
+  const last = Math.max(steps.length - 1, 0);
+  const index = Math.min(Math.max(current ?? inner, 0), last);
+  const step = steps[index];
+  const go = (i: number) => { setError(null); if (current === undefined) setInner(i); onStepChange?.(i); };
+  const passes = () => {
+    const r = step?.validate ? step.validate() : true;
+    if (r === true) { setError(null); return true; }
+    setError(typeof r === 'string' ? r : null);
+    return false;
+  };
+  return React.createElement('section', { 'data-testid': 'wizard-page-template' },
+    React.createElement('h1', null, title),
+    description ? React.createElement('p', null, description) : null,
+    step ? React.createElement('section', { 'aria-label': step.label, 'data-step-id': step.id },
+      loading ? React.createElement('div', { 'data-slot': 'loading', role: 'status', 'aria-busy': 'true' }) : step.content,
+      error ? React.createElement('p', { role: 'alert', 'data-testid': 'wizard-error' }, error) : null) : null,
+    React.createElement('footer', null,
+      index > 0 ? React.createElement('button', { onClick: () => go(index - 1) }, backLabel) : null,
+      onCancel ? React.createElement('button', { onClick: onCancel }, cancelLabel) : null,
+      index === last
+        ? React.createElement('button', { disabled: finishing, onClick: () => { if (passes()) onFinish?.(); } }, finishLabel)
+        : React.createElement('button', { onClick: () => { if (passes()) go(index + 1); } }, nextLabel)));
+};
+export const Timeline = ({ items = [], name }: any) =>
+  React.createElement('ol', { 'data-comb-id': name },
+    items.map((i: any) => React.createElement('li', { key: i.id },
+      i.actor ? React.createElement('span', null, i.actor) : null, ' ',
+      React.createElement('span', null, i.title),
+      i.body ? React.createElement('p', null, i.body) : null,
+      i.time ? React.createElement('time', { dateTime: i.dateTime }, i.time) : null)));
+export const PeopleSelector = ({ name, value, onChange, placeholder, disabled }: any) =>
+  React.createElement('input', { 'data-comb-id': name, name, placeholder, disabled, value: Array.isArray(value) ? value.join(',') : (value ?? ''), onChange: (e: any) => onChange?.(e.target.value || null) });

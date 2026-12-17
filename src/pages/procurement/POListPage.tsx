@@ -1,16 +1,21 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { procurementService } from '../../services/procurementService';
 import { vendorService } from '../../services/vendorService';
+import { inventoryService } from '../../services/inventoryService';
+import { isVendorProductsEnabled, termsForVendor, applyVendorTerms, describeTerms, vendorFieldsForPayload } from '../../utils/vendorTerms';
 import { useBusinessSettings, useActivity, useShellBridge, useQuota } from '@so360/shell-context';
 import { Plus, X } from 'lucide-react';
 import { useInventoryFormatters } from '../../utils/formatters';
 import { useAuth } from '../../hooks/useAuth';
 import ItemSearchSelector from '../../components/ItemSearchSelector';
+import { useEligibleVendors } from '../../hooks/useEligibleVendors';
+import IneligibleVendorsList from '../../components/procurement/IneligibleVendorsList';
+import { vendorCollabService } from '../../services/vendorCollabService';
 import {
-    QuotaBar, QuotaGate, FeatureGate, toast, getErrorMessage,
+    QuotaGate, FeatureGate, toast, getErrorMessage,
     ListPageTemplate, Button, DataTable, SearchInput, EmptyState, Alert, Badge, StatusBadge,
-    Modal, TextField, Select, Textarea, Progress, SectionCard, FieldGrid,
+    Modal, TextField, Select, Textarea, Progress, SectionCard, FieldGrid, Pagination,
 } from '@so360/design-system';
 
 /**
@@ -51,7 +56,26 @@ const POListPage = () => {
     const formatters = useInventoryFormatters();
     const { recordActivity } = useActivity();
     const [pos, setPos] = useState<any[]>([]);
+    // A 360 sends the user here with ?vendor=<id> (or ?item=<id> from Product
+    // 360): honour it as a real filter, and show it as a chip they can clear —
+    // landing on an unfiltered list made the 360's link useless.
+    // Read from location.search (already consumed here) rather than a new hook,
+    // so the page keeps rendering in tests that mount it without a data router.
+    const searchParams = new URLSearchParams(location.search);
+    const vendorFilter = searchParams.get('vendor') || '';
+    const itemFilter = searchParams.get('item') || '';
+    const clearParam = (key: string) => {
+        const next = new URLSearchParams(location.search);
+        next.delete(key);
+        navigate(`${location.pathname}${next.toString() ? `?${next}` : ''}`, { replace: true });
+    };
     const [searchTerm, setSearchTerm] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(50);
+    const [serverTotal, setServerTotal] = useState(0);
+    // True when the BE answered with the bare list (no paging support): paged and searched here instead.
+    const legacyRef = useRef(false);
     const [loading, setLoading] = useState(true);
     const [fetchError, setFetchError] = useState<PageNotice>(null);
     const [vendorNotice, setVendorNotice] = useState<PageNotice>(null);
@@ -65,6 +89,16 @@ const POListPage = () => {
         terms: '', shipping_address: '', currency: settings?.base_currency || 'USD',
     });
     const [items, setItems] = useState<any[]>([]);
+    // Vendor 08: PO vendors must be eligible to buy this; POs of suspended/restricted vendors wait for a decision.
+    const eligible = useEligibleVendors({ action: 'po.create', item_id: items.find((i: any) => i.item_id)?.item_id || undefined }, showForm);
+    const [reviewOnly, setReviewOnly] = useState(false);
+    const [reviewPoIds, setReviewPoIds] = useState<Set<string>>(new Set());
+    useEffect(() => {
+        if (!reviewOnly) return;
+        vendorCollabService.openCommitmentReviews('purchase_order')
+            .then((rows: any[]) => setReviewPoIds(new Set((Array.isArray(rows) ? rows : []).map((r) => r.source_id))))
+            .catch(() => setReviewPoIds(new Set()));
+    }, [reviewOnly]);
     const [submitting, setSubmitting] = useState(false);
 
     // Wait for the Shell to resolve permissions before firing anything: issuing
@@ -74,6 +108,25 @@ const POListPage = () => {
         if (permissionsLoading) return;
         fetchData();
     }, [permissionsLoading]);
+
+    useEffect(() => {
+        const t = setTimeout(() => {
+            setDebouncedSearch((prev) => {
+                if (prev !== searchTerm) setPage(1);
+                return searchTerm;
+            });
+        }, 300);
+        return () => clearTimeout(t);
+    }, [searchTerm]);
+
+    // Page / search changes re-read only the PO list (and only against a paging BE).
+    const firstPageLoad = useRef(true);
+    useEffect(() => {
+        if (firstPageLoad.current) { firstPageLoad.current = false; return; }
+        if (permissionsLoading || legacyRef.current || !can('purchase_orders.read')) return;
+        setLoading(true);
+        void loadPOs();
+    }, [page, pageSize, debouncedSearch]);
 
     // Detect navigation state from PRDetailPage conversion
     useEffect(() => {
@@ -153,8 +206,20 @@ const POListPage = () => {
         // PRs loaded independently so a failure doesn't block the PO list
         loadPRs();
 
+        await loadPOs();
+    };
+
+    const loadPOs = async () => {
         try {
-            setPos(unwrap(await procurementService.getPOs()));
+            const res: any = await procurementService.getPOs({
+                limit: pageSize,
+                offset: (page - 1) * pageSize,
+                search: debouncedSearch,
+            });
+            const serverPaged = !Array.isArray(res) && Array.isArray(res?.data) && typeof res?.total === 'number';
+            legacyRef.current = !serverPaged;
+            setPos(unwrap(res));
+            setServerTotal(serverPaged ? res.total : 0);
         } catch (reason: any) {
             setPos([]);
             if (isForbidden(reason)) {
@@ -207,8 +272,38 @@ const POListPage = () => {
     const updateItem = (index: number, field: string, value: any) => {
         const newItems = [...items];
         newItems[index][field] = value;
+        // a hand-typed price must never be replaced by supplier terms
+        if (field === 'unit_price') newItems[index]._priceTouched = true;
         setItems(newItems);
     };
+
+    // Supplier terms (Pulse e42a8604): when an item and a vendor are both chosen,
+    // prefill supplier SKU, last price and lead time from the vendor <-> item link.
+    const vendorTermsOn = isVendorProductsEnabled(shell);
+    const itemVendorsCache = useRef(new Map<string, Promise<any[]>>());
+    const termsSignature = `${formData.vendor_id}|${items.map((i) => i.item_id || '').join(',')}`;
+    useEffect(() => {
+        if (!vendorTermsOn || !showForm || !formData.vendor_id) return;
+        const vendorId = formData.vendor_id;
+        items.forEach((it) => {
+            if (!it.item_id) return;
+            const key = `${vendorId}:${it.item_id}`;
+            if (it._termsKey === key) return;
+            let rows = itemVendorsCache.current.get(it.item_id);
+            if (!rows) {
+                rows = inventoryService.listItemVendors(it.item_id).catch(() => []);
+                itemVendorsCache.current.set(it.item_id, rows);
+            }
+            rows.then((list) => {
+                const terms = termsForVendor(list, vendorId);
+                setItems((prev) => prev.map((p) =>
+                    p.item_id === it.item_id && p._termsKey !== key
+                        ? applyVendorTerms(p, terms, key, { priceField: 'unit_price', descField: 'description' })
+                        : p));
+            });
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [termsSignature, showForm, vendorTermsOn]);
 
     const updateItemWithProduct = (index: number, selected: { id: string; name: string; sku: string; price?: number; tax_code_id?: string }) => {
         const newItems = [...items];
@@ -217,6 +312,10 @@ const POListPage = () => {
             item_id: selected.id,
             _selectedName: `${selected.name} (${selected.sku})`,
             unit_price: selected.price ?? 0,
+            _priceTouched: false,
+            _termsKey: undefined,
+            _terms: null,
+            _auto: undefined,
             tax_code_id: selected.tax_code_id || null,
             tax_rate: 0,
             tax_amount: 0,
@@ -273,6 +372,7 @@ const POListPage = () => {
                     unit_price: parseFloat(i.unit_price),
                     description: i.description || undefined,
                     pr_line_id: i.pr_line_id || undefined,
+                    ...vendorFieldsForPayload(i),
                 })),
             });
             recordActivity({ eventType: 'inventory.po.created', eventCategory: 'financials', description: `Created Purchase Order #${formData.po_number}`, resourceType: 'po', resourceId: createdPO?.id }).catch(() => {});
@@ -323,14 +423,29 @@ const POListPage = () => {
     const PR_DONE = ['approved', 'partially_converted', 'converted_to_po'];
     // Client-side search over what the row shows (PO number, vendor, status) plus
     // the free-text fields a buyer types on create, so a just-created PO is findable.
-    const filteredPos = useMemo(() => {
+    // Server paging: rows are the requested page, already filtered by the BE search.
+    const matchedPos = useMemo(() => {
+        const scoped = pos.filter((po: any) => {
+            if (vendorFilter && po.vendor_id !== vendorFilter && po.vendor?.id !== vendorFilter) return false;
+            if (reviewOnly && !reviewPoIds.has(po.id)) return false;
+            if (itemFilter) {
+                const lines = po.po_lines ?? [];
+                if (!lines.some((l: any) => l.item_id === itemFilter)) return false;
+            }
+            return true;
+        });
+        if (!legacyRef.current && serverTotal > 0) return scoped;
         const q = searchTerm.trim().toLowerCase();
-        if (!q) return pos;
-        return pos.filter((po: any) =>
+        if (!q) return scoped;
+        return scoped.filter((po: any) =>
             [po.po_number, po.vendor?.name, po.status, po.terms, po.shipping_address]
                 .some((v) => typeof v === 'string' && v.toLowerCase().includes(q)),
         );
-    }, [pos, searchTerm]);
+    }, [pos, searchTerm, serverTotal, vendorFilter, itemFilter, reviewOnly, reviewPoIds]);
+    const serverMode = !legacyRef.current && serverTotal > 0;
+    const matchCount = serverMode ? serverTotal : matchedPos.length;
+    const totalPages = Math.max(1, Math.ceil(matchCount / pageSize));
+    const filteredPos = serverMode ? matchedPos : matchedPos.slice((page - 1) * pageSize, page * pageSize);
 
     const pendingPrs = allPrs.filter(pr => !PR_DONE.includes(pr.status) && pr.status !== 'rejected' && pr.status !== 'closed');
     const prLabel = (pr: any) => `PR-${pr.id.slice(0, 8).toUpperCase()} — ${pr.pr_lines?.length || 0} items — ${pr.status.replace(/_/g, ' ')}`;
@@ -360,7 +475,8 @@ const POListPage = () => {
             <ListPageTemplate trail={[]}
                 title="Purchase Orders"
                 description="Official commercial documents issued to sellers."
-                count={pos.length}
+                count={matchCount}
+                quota={quotaData ? { label: 'Purchase Orders', used: quotaData.current_usage, limit: quotaData.limit, isUnlimited: quotaData.is_unlimited } : undefined}
                 primaryAction={
                     <div className="flex flex-wrap items-center gap-nb-2">
                         {approvedPrs.length > 0 && (
@@ -397,20 +513,51 @@ const POListPage = () => {
                         data-testid="po-search"
                     />
                 }
-                loading={loading && pos.length === 0}
-                isEmpty={!loading && !fetchError && !showPrMenu && filteredPos.length === 0}
-                empty={<>{renderNotice(vendorNotice)}<EmptyState title={searchTerm.trim() ? 'No purchase orders match your search.' : 'No purchase orders found.'} /></>}
-            >
-                {renderNotice(fetchError)}
-                {renderNotice(vendorNotice)}
-                {quotaData && (
-                    <QuotaBar
-                        label="Purchase Orders"
-                        used={quotaData.current_usage}
-                        limit={quotaData.limit}
-                        isUnlimited={quotaData.is_unlimited}
+                pagination={matchCount > 0 ? (
+                    <Pagination
+                        currentPage={page}
+                        totalPages={totalPages}
+                        totalItems={matchCount}
+                        pageSize={pageSize}
+                        onPageChange={setPage}
+                        onPageSizeChange={(n: number) => { setPageSize(n); setPage(1); }}
                     />
-                )}
+                ) : undefined}
+                loading={loading && pos.length === 0}
+                loadingColumns={6}
+                isEmpty={!loading && !fetchError && !showPrMenu && filteredPos.length === 0}
+                filters={
+                    (
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button variant={reviewOnly ? 'tonal' : 'secondary'} size="sm" aria-pressed={reviewOnly} onClick={() => setReviewOnly(v => !v)}>
+                                Vendor suspended - decision needed
+                            </Button>
+                            {vendorFilter && (
+                                <>
+                                    <Badge tone="neutral">
+                                        Vendor: {vendors.find((v: any) => v.id === vendorFilter)?.name
+                                            ?? vendors.find((v: any) => v.id === vendorFilter)?.business_name
+                                            ?? vendorFilter.slice(0, 8)}
+                                    </Badge>
+                                    <Button variant="ghost" size="sm" onClick={() => clearParam('vendor')}>
+                                        Clear
+                                    </Button>
+                                </>
+                            )}
+                            {itemFilter && (
+                                <>
+                                    <Badge tone="neutral">Item filter applied</Badge>
+                                    <Button variant="ghost" size="sm" onClick={() => clearParam('item')}>
+                                        Clear
+                                    </Button>
+                                </>
+                            )}
+                        </div>
+                    )
+                }
+                notice={[renderNotice(fetchError), renderNotice(vendorNotice)].filter(Boolean)}
+                empty={<EmptyState title={searchTerm.trim() ? 'No purchase orders match your search.' : 'No purchase orders found.'} />}
+            >
                 {showPrMenu && approvedPrs.length > 0 && (
                     <SectionCard title="Approved Requisitions">
                         <ul className="space-y-nb-2">
@@ -494,7 +641,9 @@ const POListPage = () => {
                             required
                             placeholder="Select Vendor"
                             value={formData.vendor_id}
-                            options={vendors.map(v => ({ value: v.id, label: v.name }))}
+                            options={eligible.unavailable
+                                ? vendors.map(v => ({ value: v.id, label: v.name }))
+                                : eligible.pickable.map(v => ({ value: v.vendor_id, label: `${v.vendor_name ?? v.name ?? v.vendor_id.slice(0, 8)}${v.decision === 'conditional' ? ' (conditions apply)' : ''}` }))}
                             onChange={(e: any) => setFormData(prev => ({ ...prev, vendor_id: val(e) }))}
                         />
                         <TextField
@@ -505,6 +654,7 @@ const POListPage = () => {
                             onChange={(e: any) => setFormData(prev => ({ ...prev, po_number: e.target.value }))}
                         />
                     </FieldGrid>
+                    <IneligibleVendorsList blocked={eligible.blocked} />
 
                     <div className="space-y-nb-1">
                         <Select
@@ -604,6 +754,11 @@ const POListPage = () => {
                                     >
                                         <X size={16} aria-hidden="true" />
                                     </Button>
+                                    {describeTerms(item._terms, formatters.formatCurrency) && (
+                                        <div className="basis-full text-nb-caption text-fg-subtle" data-testid={`supplier-terms-${idx}`}>
+                                            {describeTerms(item._terms, formatters.formatCurrency)}
+                                        </div>
+                                    )}
                                 </div>
                             );
                         })}
