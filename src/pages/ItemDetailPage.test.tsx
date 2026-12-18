@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import React from 'react';
 
 const mockGetItem = vi.fn();
@@ -10,6 +10,7 @@ const mockGetTaxCodes = vi.fn();
 const mockUpdateItem = vi.fn();
 const mockDeleteItem = vi.fn();
 const mockGetItemSalesHistory = vi.fn();
+const mockGetStockAvailability = vi.fn();
 const mockNavigate = vi.fn();
 
 vi.mock('../services/inventoryService', () => ({
@@ -22,6 +23,7 @@ vi.mock('../services/inventoryService', () => ({
     updateItem: (...args: any[]) => mockUpdateItem(...args),
     deleteItem: (...args: any[]) => mockDeleteItem(...args),
     getItemSalesHistory: (...args: any[]) => mockGetItemSalesHistory(...args),
+    getStockAvailability: (...args: any[]) => mockGetStockAvailability(...args),
     createUom: vi.fn().mockResolvedValue({ id: 'uom-new' }),
     transitionLifecycle: vi.fn().mockResolvedValue({}),
     getLifecycleGates: vi.fn().mockResolvedValue({ gates: [] }),
@@ -155,6 +157,8 @@ beforeEach(() => {
     invoice_count: 0,
     recent_movements: [],
   });
+  // Live balances unavailable by default: the page falls back to the ledger.
+  mockGetStockAvailability.mockRejectedValue(new Error('unavailable'));
 });
 
 describe('ItemDetailPage', () => {
@@ -239,6 +243,57 @@ describe('ItemDetailPage', () => {
         // totalStock = 100 + (-30) = 70
         expect(screen.getByText('70')).toBeInTheDocument();
       });
+    });
+  });
+
+  // Pulse 25a99c61: STEEL-PIPE had +150 in and an order fulfilment of 10
+  // stored as an outbound row with a POSITIVE quantity. The page showed "+10"
+  // and Physical Stock 160. Industry behaviour (Odoo Moves Analysis / Shopify
+  // inventory history): an issue to a customer reads as a negative quantity,
+  // and on-hand is the live stock balance, not a sum of a paginated ledger.
+  describe('Given an item whose order fulfilment is stored as an unsigned outbound row', () => {
+    const steelPipeLedger = [
+      makeLedgerEntry({ id: 'mov-in', type: 'inbound', movement_type: 'inbound', quantity: 150 }),
+      makeLedgerEntry({
+        id: 'mov-out',
+        type: 'outbound',
+        movement_type: 'outbound',
+        quantity: 10,
+        reason_code: 'order_fulfillment',
+        reference_type: 'order',
+      }),
+    ];
+
+    const physicalStockCard = () => screen.getByText('Physical stock').parentElement as HTMLElement;
+
+    it('When the live stock balance total is 137 / Then Physical Stock shows 137 from the balances', async () => {
+      mockGetLedger.mockResolvedValue(steelPipeLedger);
+      mockGetStockAvailability.mockResolvedValue({ total: 137, reserved: 0, available: 137 });
+      render(<ItemDetailPage />);
+      await waitFor(() => expect(within(physicalStockCard()).getByText('137')).toBeInTheDocument());
+      expect(mockGetStockAvailability).toHaveBeenCalledWith('item-1');
+      expect(within(physicalStockCard()).queryByText('160')).not.toBeInTheDocument();
+    });
+
+    it('When the Ledger tab is opened / Then the fulfilment row shows -10, not +10', async () => {
+      mockGetLedger.mockResolvedValue(steelPipeLedger);
+      mockGetStockAvailability.mockResolvedValue({ total: 137, reserved: 0, available: 137 });
+      render(<ItemDetailPage />);
+      await waitFor(() => expect(screen.getAllByText('Premium Widget').length).toBeGreaterThan(0));
+      fireEvent.click(screen.getByText('Ledger'));
+      await waitFor(() => {
+        expect(screen.getByText('-10')).toBeInTheDocument();
+        expect(screen.getByText('+150')).toBeInTheDocument();
+      });
+      expect(screen.queryByText('+10')).not.toBeInTheDocument();
+    });
+
+    it('When the live stock balance cannot be loaded / Then Physical Stock is the signed ledger sum 140, not 160', async () => {
+      mockGetLedger.mockResolvedValue(steelPipeLedger);
+      mockGetStockAvailability.mockRejectedValue(new Error('inventory down'));
+      render(<ItemDetailPage />);
+      await waitFor(() => expect(within(physicalStockCard()).getByText('140')).toBeInTheDocument());
+      expect(within(physicalStockCard()).queryByText('160')).not.toBeInTheDocument();
     });
   });
 
