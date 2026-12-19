@@ -51,4 +51,24 @@ describe('RFQInvitationsPanel', () => {
         expect(screen.queryByText('Resend')).toBeNull();
         expect(screen.queryByText(/Send reminders/)).toBeNull();
     });
+
+    it('Given a vendor whose delivery failed, When listed, Then status reads failed (not invited) and Retry re-sends', async () => {
+        const onChanged = vi.fn();
+        mockResend.mockResolvedValue({});
+        render(<RFQInvitationsPanel rfq={rfq} canAct onChanged={onChanged} />);
+        expect(screen.getAllByText('failed').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('invited')).toHaveLength(1);
+        fireEvent.click(screen.getByText('Retry'));
+        await waitFor(() => expect(mockResend).toHaveBeenCalledWith('rfq-1', 'v2'));
+    });
+
+    it('Given a draft RFQ whose send failed, When listed, Then the failed vendor still offers Retry', () => {
+        render(<RFQInvitationsPanel rfq={{ ...rfq, status: 'draft' }} canAct onChanged={vi.fn()} />);
+        expect(screen.getByText('Retry')).toBeInTheDocument();
+    });
+
+    it('Given a vendor delivered successfully, When listed, Then it keeps the invited status', () => {
+        render(<RFQInvitationsPanel rfq={rfq} canAct onChanged={vi.fn()} />);
+        expect(screen.getByText('invited')).toBeInTheDocument();
+    });
 });

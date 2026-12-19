@@ -46,6 +46,9 @@ const RFQInvitationsPanel: React.FC<Props> = ({ rfq, canAct, onChanged }) => {
 
     const rows: any[] = rfq.rfq_vendors || [];
     const sent = rfq.status === 'sent';
+    // An invitation that never reached the vendor is not "invited": show Failed.
+    const deliveryFailed = (v: any) => ['failed', 'bounced'].includes(v.delivery_status);
+    const displayStatus = (v: any) => (v.status === 'invited' && deliveryFailed(v) ? 'failed' : v.status);
     const openCount = rows.filter(v => ['invited', 'acknowledged'].includes(v.status)).length;
 
     const columns: DataTableColumn<any>[] = [
@@ -53,7 +56,7 @@ const RFQInvitationsPanel: React.FC<Props> = ({ rfq, canAct, onChanged }) => {
             key: 'vendor', header: 'Vendor',
             render: (v: any) => (<>{v.vendor_name || v.vendor_id.slice(0, 8)}{v.contact_email && <span className="block text-xs text-fg-subtle">{v.contact_email}</span>}</>),
         },
-        { key: 'status', header: 'Status', render: (v: any) => <Badge tone={INVITE_TONES[v.status] || 'neutral'}>{v.status.replace(/_/g, ' ')}</Badge> },
+        { key: 'status', header: 'Status', render: (v: any) => <Badge tone={displayStatus(v) === 'failed' ? 'danger' : INVITE_TONES[v.status] || 'neutral'}>{displayStatus(v).replace(/_/g, ' ')}</Badge> },
         {
             key: 'delivery', header: 'Delivery',
             render: (v: any) => (
@@ -90,7 +93,9 @@ const RFQInvitationsPanel: React.FC<Props> = ({ rfq, canAct, onChanged }) => {
                     {v.status === 'invited' && v.delivery_status === 'sent' && (
                         <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => run(`ack-${v.id}`, () => rfqService.acknowledgeVendor(rfq.id, v.vendor_id), 'Acknowledgement recorded')}>Mark acknowledged</Button>
                     )}
-                    {sent && ['invited', 'acknowledged'].includes(v.status) && (
+                    {v.status === 'invited' && deliveryFailed(v) && !['awarded', 'cancelled'].includes(rfq.status) ? (
+                        <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => run(`resend-${v.id}`, () => rfqService.resendToVendor(rfq.id, v.vendor_id), 'RFQ re-sent')}>Retry</Button>
+                    ) : sent && ['invited', 'acknowledged'].includes(v.status) && (
                         <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => run(`resend-${v.id}`, () => rfqService.resendToVendor(rfq.id, v.vendor_id), 'RFQ re-sent')}>Resend</Button>
                     )}
                     {v.eligibility_decision === 'ineligible' && v.eligibility_exception_status !== 'pending' && v.eligibility_exception_status !== 'approved' && (
