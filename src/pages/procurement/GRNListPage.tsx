@@ -6,13 +6,20 @@ import { useShellBridge } from '@so360/shell-context';
 import { useInventoryFormatters } from '../../utils/formatters';
 import { FeatureGate, ListPageTemplate, Button, DataTable, SearchInput, KpiCard, EmptyState, Grid } from '@so360/design-system';
 
+/** The list API returns lines as grn_lines and goods_receipt_lines; accept either. */
+const linesOf = (g: { grn_lines?: any[]; goods_receipt_lines?: any[] }) => g.grn_lines ?? g.goods_receipt_lines ?? [];
+const vendorName = (g: { vendor?: { name: string } | null; po?: { vendor?: { name: string } } }) => g.vendor?.name || g.po?.vendor?.name || '';
+
 interface GRN {
     id: string;
     grn_number: string;
     created_at: string;
-    warehouse?: { name: string };
+    warehouse?: { name: string } | null;
+    vendor?: { name: string } | null;
     po?: { po_number: string; vendor?: { name: string } };
+    line_count?: number;
     grn_lines?: Array<{ quantity_received: number }>;
+    goods_receipt_lines?: Array<{ quantity_received: number }>;
 }
 
 const GRNListPage = () => {
@@ -42,14 +49,14 @@ const GRNListPage = () => {
     const filteredGrns = grns.filter(grn =>
         grn.grn_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         grn.po?.po_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        grn.po?.vendor?.name?.toLowerCase().includes(searchTerm.toLowerCase())
+        vendorName(grn).toLowerCase().includes(searchTerm.toLowerCase())
     );
 
     const kpis = (
         <Grid columns={3} gap="sm">
             <KpiCard label="Total GRNs" value={grns.length} data-testid="grn-kpi-total" />
             <KpiCard label="This Month" value={grns.filter(g => new Date(g.created_at).getMonth() === new Date().getMonth()).length} data-testid="grn-kpi-month" />
-            <KpiCard label="Total Items Received" value={grns.reduce((sum, g) => sum + (g.grn_lines?.reduce((s, l) => s + l.quantity_received, 0) || 0), 0)} data-testid="grn-kpi-items" />
+            <KpiCard label="Total Items Received" value={grns.reduce((sum, g) => sum + (linesOf(g).reduce((s, l) => s + (Number(l.quantity_received) || 0), 0)), 0)} data-testid="grn-kpi-items" />
         </Grid>
     );
 
@@ -91,9 +98,9 @@ const GRNListPage = () => {
                         ),
                     },
                     { key: 'po', header: 'Purchase Order', render: (grn: GRN) => <span className="text-nb-body text-primary">#{grn.po?.po_number || 'N/A'}</span> },
-                    { key: 'vendor', header: 'Vendor', render: (grn: GRN) => grn.po?.vendor?.name || '-' },
+                    { key: 'vendor', header: 'Vendor', render: (grn: GRN) => vendorName(grn) || '-' },
                     { key: 'warehouse', header: 'Warehouse', render: (grn: GRN) => grn.warehouse?.name || '-' },
-                    { key: 'items', header: 'Items', align: 'right', render: (grn: GRN) => `${grn.grn_lines?.length || 0} lines` },
+                    { key: 'items', header: 'Items', align: 'right', render: (grn: GRN) => `${grn.line_count ?? linesOf(grn).length} lines` },
                     { key: 'created_at', header: 'Date', render: (grn: GRN) => formatters.formatDate(grn.created_at) },
                 ]}
                 rows={filteredGrns}

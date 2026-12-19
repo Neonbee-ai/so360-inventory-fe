@@ -52,6 +52,8 @@ const GRNEntryPage = () => {
     const [pos, setPos] = useState<any[]>([]);
     const [selectedPo, setSelectedPo] = useState<any>(null);
     const [loading, setLoading] = useState(true);
+    // Org over-receipt tolerance (%), read best effort: 0 when the caller cannot read settings.
+    const [tolerancePct, setTolerancePct] = useState(0);
     const [warehouses, setWarehouses] = useState<any[]>([]);
     const [receiptLines, setReceiptLines] = useState<any[]>([]);
     const [grnData, setGrnData] = useState({
@@ -79,6 +81,13 @@ const GRNEntryPage = () => {
             const open = poData.filter((po: any) => ['sent', 'acknowledged', 'partially_received'].includes(po.status));
             setPos(open);
             setWarehouses(whData);
+            // Best effort: receivers without settings access fall back to no tolerance.
+            try {
+                const logic = await (inventoryService as any).getOrgDefaultLogic?.();
+                setTolerancePct(Number(logic?.asn_over_receipt_tolerance_pct) || 0);
+            } catch {
+                setTolerancePct(0);
+            }
             await prefillFromNotice(open);
         } catch (error) {
             console.error('Failed to fetch initial data', error);
@@ -145,6 +154,14 @@ const GRNEntryPage = () => {
         setReceiptLines(next);
     };
 
+    /** Most a line may receive now: outstanding quantity plus the org tolerance. */
+    const maxReceivable = (line: any) => {
+        const outstanding = Math.max((Number(line.ordered) || 0) - (Number(line.already_received) || 0), 0);
+        return outstanding + (outstanding * tolerancePct) / 100;
+    };
+    const isOverReceived = (line: any) =>
+        (parseFloat(String(line.quantity_received)) || 0) > maxReceivable(line) + 1e-9;
+
     /** Quantity that will actually enter stock for a line. */
     const acceptedQty = (line: any) =>
         (parseFloat(String(line.quantity_received)) || 0)
@@ -165,6 +182,12 @@ const GRNEntryPage = () => {
         }
         if (receiptKind === 'service' && !evidence.source_id) {
             toast.warning('Service acceptance needs the milestone, timesheet or work-completion reference.');
+            return;
+        }
+
+        const overReceived = receiptLines.find(isOverReceived);
+        if (overReceived) {
+            toast.warning(`Received quantity for "${overReceived.description}" exceeds the outstanding quantity (max ${maxReceivable(overReceived)}${tolerancePct > 0 ? `, including ${tolerancePct}% tolerance` : ''}).`);
             return;
         }
 
@@ -396,7 +419,13 @@ const GRNEntryPage = () => {
                                 <p className="mb-nb-3 text-nb-caption text-fg-subtle">
                                     Ordered: {line.ordered} | Already received: {line.already_received} | Accepted now:{' '}
                                     <span className={acceptedQty(line) < 0 ? 'text-danger' : 'text-success'}>{acceptedQty(line)}</span>
+                                    {' '}| Max now: {maxReceivable(line)}
                                 </p>
+                                {isOverReceived(line) && (
+                                    <Alert variant="error">
+                                        Received quantity exceeds the outstanding quantity (max {maxReceivable(line)}).
+                                    </Alert>
+                                )}
                                 <FieldGrid columns={3}>
                                     <FieldGridItem>
                                         <TextField
