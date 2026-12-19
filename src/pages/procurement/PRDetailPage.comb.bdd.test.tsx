@@ -23,7 +23,7 @@ vi.mock('../../utils/formatters', () => ({
   }),
 }));
 
-import PRDetailPage from './PRDetailPage';
+import PRDetailPage, { shortSourceRef } from './PRDetailPage';
 
 const makePR = (o: any = {}) => ({
   id: 'abcdef12-0000-0000-0000-000000000000', status: 'approved', description: 'Need stuff', required_date: '2025-03-01',
@@ -89,5 +89,27 @@ describe('PRDetailPage (Comb)', () => {
     render(<PRDetailPage />);
     fireEvent.click(await screen.findByText('Create PO from this PR'));
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/procurement/po', { state: { convertFromPR: { is_fully_converted: false } } }));
+  });
+
+  it('Given a PR raised from a sales order UUID, When the Overview renders, Then Origin shows the short reference, not the full UUID', async () => {
+    const soId = 'ac0dedec-31d4-4a72-a954-86dbc4581724';
+    mockGetPRDetail.mockResolvedValue(makePR({ source_module: 'crm', source_id: soId, source_version: 1 }));
+    render(<PRDetailPage />);
+    expect(await screen.findByText(/ac0dedec/)).toBeTruthy();
+    expect(screen.queryByText(new RegExp(soId))).toBeNull();
+  });
+
+  it('Given a long description and an origin, When the Overview renders, Then each sits in a full-width (span 2) row', async () => {
+    mockGetPRDetail.mockResolvedValue(makePR({ description: 'x'.repeat(200), source_module: 'crm', source_id: 'ac0dedec-31d4-4a72-a954-86dbc4581724' }));
+    render(<PRDetailPage />);
+    const desc = (await screen.findByText('Description')).closest('div');
+    const origin = screen.getByText('Origin').closest('div');
+    const total = screen.getByText('Estimated Total').closest('div');
+    for (const row of [desc, origin, total]) expect(row?.className).toContain('sm:col-span-2');
+  });
+
+  it('shortSourceRef: Given a UUID, Then 8 chars; Given a human reference, Then unchanged', () => {
+    expect(shortSourceRef('ac0dedec-31d4-4a72-a954-86dbc4581724')).toBe('ac0dedec');
+    expect(shortSourceRef('SO-2026-00004')).toBe('SO-2026-00004');
   });
 });
