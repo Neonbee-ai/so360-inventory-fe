@@ -297,6 +297,81 @@ describe('ItemDetailPage', () => {
     });
   });
 
+  // Pulse 25a99c61 — Physical Stock source: live balance total, else ledger.
+  describe('Given the Physical Stock card reads the live balance', () => {
+    const ledger = [
+      makeLedgerEntry({ id: 'mov-in', type: 'inbound', movement_type: 'inbound', quantity: 150 }),
+      makeLedgerEntry({ id: 'mov-out', type: 'outbound', movement_type: 'outbound', quantity: 10 }),
+    ];
+    const card = () => screen.getByText('Physical stock').parentElement as HTMLElement;
+
+    it('When the availability response uses total_quantity / Then that figure is shown', async () => {
+      mockGetLedger.mockResolvedValue(ledger);
+      mockGetStockAvailability.mockResolvedValue({ total_quantity: 42 });
+      render(<ItemDetailPage />);
+      await waitFor(() => expect(within(card()).getByText('42')).toBeInTheDocument());
+    });
+
+    it('When the live balance total is 0 / Then 0 is shown, not the ledger sum', async () => {
+      mockGetLedger.mockResolvedValue(ledger);
+      mockGetStockAvailability.mockResolvedValue({ total: 0 });
+      render(<ItemDetailPage />);
+      await waitFor(() => expect(within(card()).getByText('0')).toBeInTheDocument());
+      expect(within(card()).queryByText('140')).not.toBeInTheDocument();
+    });
+
+    it('When the live balance total is negative / Then the negative figure is shown', async () => {
+      mockGetLedger.mockResolvedValue(ledger);
+      mockGetStockAvailability.mockResolvedValue({ total: -4 });
+      render(<ItemDetailPage />);
+      await waitFor(() => expect(within(card()).getByText('-4')).toBeInTheDocument());
+    });
+
+    it('When the live balance total arrives as a numeric string / Then it is shown as a number', async () => {
+      mockGetLedger.mockResolvedValue(ledger);
+      mockGetStockAvailability.mockResolvedValue({ total: '137' });
+      render(<ItemDetailPage />);
+      await waitFor(() => expect(within(card()).getByText('137')).toBeInTheDocument());
+    });
+
+    it('When the live balance total is not numeric / Then Physical Stock falls back to the signed ledger sum', async () => {
+      mockGetLedger.mockResolvedValue(ledger);
+      mockGetStockAvailability.mockResolvedValue({ total: 'abc' });
+      render(<ItemDetailPage />);
+      await waitFor(() => expect(within(card()).getByText('140')).toBeInTheDocument());
+    });
+
+    it('When the availability response has no total / Then Physical Stock falls back to the signed ledger sum', async () => {
+      mockGetLedger.mockResolvedValue(ledger);
+      mockGetStockAvailability.mockResolvedValue({ reserved: 3 });
+      render(<ItemDetailPage />);
+      await waitFor(() => expect(within(card()).getByText('140')).toBeInTheDocument());
+    });
+
+    it('When the availability response is empty / Then the page still renders with the ledger sum', async () => {
+      mockGetLedger.mockResolvedValue(ledger);
+      mockGetStockAvailability.mockResolvedValue(null);
+      render(<ItemDetailPage />);
+      await waitFor(() => expect(within(card()).getByText('140')).toBeInTheDocument());
+    });
+
+    it('When the ledger is empty and the live balance is unavailable / Then Physical Stock is 0', async () => {
+      mockGetLedger.mockResolvedValue([]);
+      render(<ItemDetailPage />);
+      await waitFor(() => expect(within(card()).getByText('0')).toBeInTheDocument());
+    });
+
+    it('When a committed reservation row is in the ledger / Then it shows a minus sign on the Ledger tab', async () => {
+      mockGetLedger.mockResolvedValue([
+        makeLedgerEntry({ id: 'mov-rc', type: 'reservation_commit', movement_type: 'reservation_commit', quantity: 4 }),
+      ]);
+      render(<ItemDetailPage />);
+      await waitFor(() => expect(screen.getAllByText('Premium Widget').length).toBeGreaterThan(0));
+      fireEvent.click(screen.getByText('Ledger'));
+      await waitFor(() => expect(screen.getByText('-4')).toBeInTheDocument());
+    });
+  });
+
   describe('Given Edit mode', () => {
     it('When Edit button clicked / Then enters edit mode with Cancel option', async () => {
       render(<ItemDetailPage />);
