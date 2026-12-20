@@ -84,7 +84,7 @@ const GRNEntryPage = () => {
             // Best effort: receivers without settings access fall back to no tolerance.
             try {
                 const logic = await (inventoryService as any).getOrgDefaultLogic?.();
-                setTolerancePct(Number(logic?.asn_over_receipt_tolerance_pct) || 0);
+                setTolerancePct(Math.max(Number(logic?.asn_over_receipt_tolerance_pct) || 0, 0));
             } catch {
                 setTolerancePct(0);
             }
