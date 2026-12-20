@@ -48,7 +48,9 @@ const RFQInvitationsPanel: React.FC<Props> = ({ rfq, canAct, onChanged }) => {
     const sent = rfq.status === 'sent';
     // An invitation that never reached the vendor is not "invited": show Failed.
     const deliveryFailed = (v: any) => ['failed', 'bounced'].includes(v.delivery_status);
-    const displayStatus = (v: any) => (v.status === 'invited' && deliveryFailed(v) ? 'failed' : v.status);
+    // Same statuses the API accepts for a re-send; anything else would only 400.
+    const RETRYABLE_RFQ = ['draft', 'approved', 'sent'];
+    const displayStatus =(v: any) => (v.status === 'invited' && deliveryFailed(v) ? 'failed' : v.status);
     const openCount = rows.filter(v => ['invited', 'acknowledged'].includes(v.status)).length;
 
     const columns: DataTableColumn<any>[] = [
@@ -93,7 +95,7 @@ const RFQInvitationsPanel: React.FC<Props> = ({ rfq, canAct, onChanged }) => {
                     {v.status === 'invited' && v.delivery_status === 'sent' && (
                         <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => run(`ack-${v.id}`, () => rfqService.acknowledgeVendor(rfq.id, v.vendor_id), 'Acknowledgement recorded')}>Mark acknowledged</Button>
                     )}
-                    {v.status === 'invited' && deliveryFailed(v) && !['awarded', 'cancelled'].includes(rfq.status) ? (
+                    {v.status === 'invited' && deliveryFailed(v) && RETRYABLE_RFQ.includes(rfq.status) ? (
                         <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => run(`resend-${v.id}`, () => rfqService.resendToVendor(rfq.id, v.vendor_id), 'RFQ re-sent')}>Retry</Button>
                     ) : sent && ['invited', 'acknowledged'].includes(v.status) && (
                         <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => run(`resend-${v.id}`, () => rfqService.resendToVendor(rfq.id, v.vendor_id), 'RFQ re-sent')}>Resend</Button>

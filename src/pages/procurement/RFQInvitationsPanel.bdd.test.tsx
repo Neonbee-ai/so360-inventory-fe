@@ -67,6 +67,11 @@ describe('RFQInvitationsPanel', () => {
         expect(screen.getByText('Retry')).toBeInTheDocument();
     });
 
+    it('Given an RFQ closed for responses, When a failed vendor is listed, Then no Retry is offered (the API refuses it)', () => {
+        render(<RFQInvitationsPanel rfq={{ ...rfq, status: 'closed_for_responses' }} canAct onChanged={vi.fn()} />);
+        expect(screen.queryByText('Retry')).not.toBeInTheDocument();
+    });
+
     it('Given a vendor delivered successfully, When listed, Then it keeps the invited status', () => {
         render(<RFQInvitationsPanel rfq={rfq} canAct onChanged={vi.fn()} />);
         expect(screen.getByText('invited')).toBeInTheDocument();

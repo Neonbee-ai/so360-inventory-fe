@@ -98,6 +98,14 @@ describe('RFQDetailPage (Comb)', () => {
     await waitFor(() => expect(mockSend).toHaveBeenCalledWith('rfq-1'));
   });
 
+  it('Given every invitation bounces, When Send to Vendors fails with RFQ_DELIVERY_FAILED, Then the RFQ is reloaded so the Failed rows show', async () => {
+    mockSend.mockRejectedValue(Object.assign(new Error('The RFQ was not sent'), { response: { status: 422, data: { code: 'RFQ_DELIVERY_FAILED' } } }));
+    render(<RFQDetailPage />);
+    fireEvent.click(await screen.findByText('Send to Vendors'));
+    await waitFor(() => expect(mockSend).toHaveBeenCalledWith('rfq-1'));
+    await waitFor(() => expect(mockGetRFQ).toHaveBeenCalledTimes(2));
+  });
+
   it('Given an awarded RFQ, When it loads, Then send, record and cancel actions are hidden', async () => {
     mockGetRFQ.mockResolvedValue(makeRFQ({ status: 'awarded' }));
     render(<RFQDetailPage />);
