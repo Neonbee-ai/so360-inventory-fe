@@ -78,20 +78,22 @@ describe('GRNEntryPage over-receipt control (Pulse 7ab0727d)', () => {
     expect((screen.getByLabelText('Received quantity for Widget A') as HTMLInputElement).value).toBe('4');
   });
 
-  it('Given a 25% tolerance, When 5 is received against 4 outstanding, Then it is allowed', async () => {
-    mockLogic.mockResolvedValue({ asn_over_receipt_tolerance_pct: 25 });
-    await openForm();
-    setReceived('5');
-    await post();
-    await waitFor(() => expect(mockCreateGRN).toHaveBeenCalled());
-  });
-
-  it('Given a 25% tolerance, When 6 is received against 4 outstanding, Then it is blocked', async () => {
+  // SAP over-delivery tolerance: % of the PO line quantity, cumulative.
+  // 10 ordered, 25% → total receipts up to 12.5; 6 already in → 6.5 more now.
+  it('Given a 25% tolerance on 10 ordered with 6 received, When 6 more arrive (cumulative 12 <= 12.5), Then it is allowed', async () => {
     mockLogic.mockResolvedValue({ asn_over_receipt_tolerance_pct: 25 });
     await openForm();
     setReceived('6');
     await post();
-    await waitFor(() => expect(toast.warning).toHaveBeenCalled());
+    await waitFor(() => expect(mockCreateGRN).toHaveBeenCalled());
+  });
+
+  it('Given a 25% tolerance on 10 ordered with 6 received, When 7 more arrive (cumulative 13 > 12.5), Then it is blocked', async () => {
+    mockLogic.mockResolvedValue({ asn_over_receipt_tolerance_pct: 25 });
+    await openForm();
+    setReceived('7');
+    await post();
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('max 6.5')));
     expect(mockCreateGRN).not.toHaveBeenCalled();
   });
 

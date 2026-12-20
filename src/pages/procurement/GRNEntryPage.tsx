@@ -154,10 +154,15 @@ const GRNEntryPage = () => {
         setReceiptLines(next);
     };
 
-    /** Most a line may receive now: outstanding quantity plus the org tolerance. */
+    /**
+     * Most a line may receive now. Mirrors the server: the tolerance is a % of
+     * the PO line quantity, cumulative across GRNs (SAP over-delivery
+     * tolerance), so total receipts may reach ordered * (1 + pct).
+     */
     const maxReceivable = (line: any) => {
-        const outstanding = Math.max((Number(line.ordered) || 0) - (Number(line.already_received) || 0), 0);
-        return outstanding + (outstanding * tolerancePct) / 100;
+        const ordered = Number(line.ordered) || 0;
+        const already = Number(line.already_received) || 0;
+        return Math.max(ordered + (ordered * tolerancePct) / 100 - already, 0);
     };
     const isOverReceived = (line: any) =>
         (parseFloat(String(line.quantity_received)) || 0) > maxReceivable(line) + 1e-9;
