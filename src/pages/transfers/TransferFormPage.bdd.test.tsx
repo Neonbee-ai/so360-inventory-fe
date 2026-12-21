@@ -86,7 +86,7 @@ describe('TransferFormPage', () => {
     expect(h.createDraft).toHaveBeenCalledWith(expect.objectContaining({
       from_warehouse_id: 'wh-a', to_warehouse_id: 'wh-b', lines: [{ item_id: 'item-1', quantity: 1 }],
     }));
-    await waitFor(() => expect(h.navigate).toHaveBeenCalledWith('/transfers/new-1'));
+    await waitFor(() => expect(h.navigate).toHaveBeenCalledWith('/inventory/transfers/new-1'));
   });
 
   it('Given the server rejects the draft / When submitted / Then the error shows and the user stays on the form', async () => {
@@ -104,7 +104,7 @@ describe('TransferFormPage', () => {
   it('Given the form / When Cancel is clicked / Then it returns to the transfers list without creating anything', async () => {
     render(<TransferFormPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
-    expect(h.navigate).toHaveBeenCalledWith('/transfers');
+    expect(h.navigate).toHaveBeenCalledWith('/inventory/transfers');
     expect(h.createDraft).not.toHaveBeenCalled();
   });
 });

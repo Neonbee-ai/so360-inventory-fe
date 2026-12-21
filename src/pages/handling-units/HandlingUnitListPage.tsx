@@ -33,8 +33,8 @@ const HandlingUnitListPage = () => {
         return () => { alive = false; };
     }, [status, search, page, reloadKey]);
 
-    const open = (r: HandlingUnit) => navigate(`/handling-units/${r.id}`);
-    const create = () => navigate('/handling-units/new');
+    const open = (r: HandlingUnit) => navigate(`/inventory/handling-units/${r.id}`);
+    const create = () => navigate('/inventory/handling-units/new');
 
     return (
         <ListPageTemplate

@@ -17,7 +17,7 @@ const TransferFormPage = () => {
     const navigate = useNavigate();
     const { t } = useVocabulary();
     const ownerEnabled = isClientOwnedStockEnabled(useShellBridge());
-    const trail = [{ label: t('transfers', 'Transfers'), to: '/transfers', onClick: () => navigate('/transfers') }];
+    const trail = [{ label: t('transfers', 'Transfers'), to: '/transfers', onClick: () => navigate('/inventory/transfers') }];
     const [warehouses, setWarehouses] = useState<Array<{ id: string; name: string }>>([]);
     const [form, setForm] = useState({ from: '', to: '', expected_at: '', reference: '', notes: '', owner: '' });
     const [lines, setLines] = useState<Line[]>([{ item_id: '', name: '', quantity: 1 }]);
@@ -51,7 +51,7 @@ const TransferFormPage = () => {
                 ...(ownerEnabled ? ownerBody(form.owner) : {}),
                 lines: complete.map((l) => ({ item_id: l.item_id, quantity: l.quantity })),
             });
-            navigate(`/transfers/${created.id}`);
+            navigate(`/inventory/transfers/${created.id}`);
         } catch (err: any) {
             setError(err?.message || 'Failed to create transfer');
         } finally {
@@ -85,7 +85,7 @@ const TransferFormPage = () => {
             trail={trail}
             formId="transfer-form"
             onSubmit={submit}
-            onCancel={() => navigate('/transfers')}
+            onCancel={() => navigate('/inventory/transfers')}
             primaryAction={<Button type="submit" form="transfer-form" loading={submitting} disabled={submitting || complete.length === 0}>Create draft</Button>}
         >
             <Stack gap="region">

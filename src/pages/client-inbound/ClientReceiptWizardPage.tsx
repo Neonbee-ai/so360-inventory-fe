@@ -40,8 +40,8 @@ const ClientReceiptWizardPage = () => {
     const [error, setError] = useState<string | null>(null);
 
     const trail = [
-        { label: 'Client inbound', to: '/client-inbound', onClick: () => navigate('/client-inbound') },
-        { label: asn?.asn_number ?? 'ASN', to: `/client-inbound/${id}`, onClick: () => navigate(`/client-inbound/${id}`) },
+        { label: 'Client inbound', to: '/client-inbound', onClick: () => navigate('/inventory/client-inbound') },
+        { label: asn?.asn_number ?? 'ASN', to: `/client-inbound/${id}`, onClick: () => navigate(`/inventory/client-inbound/${id}`) },
     ];
 
     useEffect(() => {
@@ -98,14 +98,14 @@ const ClientReceiptWizardPage = () => {
     if (!asn || loadError) {
         return (
             <DetailPageTemplate title="Receive" trail={trail}>
-                <EmptyState title={loadError || 'ASN not found'} action={{ label: 'Back to client inbound', onClick: () => navigate('/client-inbound') }} />
+                <EmptyState title={loadError || 'ASN not found'} action={{ label: 'Back to client inbound', onClick: () => navigate('/inventory/client-inbound') }} />
             </DetailPageTemplate>
         );
     }
     if (asn.status !== 'submitted' && asn.status !== 'receiving') {
         return (
             <DetailPageTemplate title={`Receive ${asn.asn_number}`} trail={trail}>
-                <EmptyState title={`This ASN is ${asn.status}; only submitted or receiving ASNs can be received.`} action={{ label: 'Back to ASN', onClick: () => navigate(`/client-inbound/${asn.id}`) }} />
+                <EmptyState title={`This ASN is ${asn.status}; only submitted or receiving ASNs can be received.`} action={{ label: 'Back to ASN', onClick: () => navigate(`/inventory/client-inbound/${asn.id}`) }} />
             </DetailPageTemplate>
         );
     }
@@ -165,7 +165,7 @@ const ClientReceiptWizardPage = () => {
         setError(null);
         try {
             await clientAsnService.receive(asn.id, idempotencyKey.current, lines);
-            navigate(`/client-inbound/${asn.id}`);
+            navigate(`/inventory/client-inbound/${asn.id}`);
         } catch (err: unknown) {
             setError(errorMessage(err, 'Receipt failed'));
         } finally {
@@ -178,7 +178,7 @@ const ClientReceiptWizardPage = () => {
             title={`Receive ${asn.asn_number}`}
             description="Enter what arrived, add batch or serial details, then confirm. Damaged units are recorded but not added to stock."
             trail={trail}
-            onCancel={() => navigate(`/client-inbound/${asn.id}`)}
+            onCancel={() => navigate(`/inventory/client-inbound/${asn.id}`)}
             onFinish={finish}
             finishLabel="Confirm receipt"
             finishing={saving}

@@ -37,7 +37,7 @@ const PutawayWizardPage = () => {
     const [error, setError] = useState<string | null>(null);
     const [done, setDone] = useState(false);
 
-    const trail = [{ label: 'Client inbound', to: '/client-inbound', onClick: () => navigate('/client-inbound') }];
+    const trail = [{ label: 'Client inbound', to: '/client-inbound', onClick: () => navigate('/inventory/client-inbound') }];
 
     useEffect(() => {
         let alive = true;
@@ -75,7 +75,7 @@ const PutawayWizardPage = () => {
         setError(null);
         try {
             const res = await handlingUnitService.scan(code, warehouseId || undefined);
-            if (res.kind === 'hu') { navigate(`/handling-units/${res.id}`); return; }
+            if (res.kind === 'hu') { navigate(`/inventory/handling-units/${res.id}`); return; }
             if (res.kind === 'item') {
                 setRows((prev) => {
                     const hit = prev.find((r) => r.item_id === res.id);

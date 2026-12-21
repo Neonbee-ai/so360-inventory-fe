@@ -35,7 +35,7 @@ const StockCountDetailPage = () => {
     const postingRef = useRef(false);
     const ownerNames = useOwnerNames([count?.owner_customer_id], ownerEnabled);
 
-    const trail = [{ label: 'Stock counts', to: '/stock-counts', onClick: () => navigate('/stock-counts') }];
+    const trail = [{ label: 'Stock counts', to: '/stock-counts', onClick: () => navigate('/inventory/stock-counts') }];
 
     const load = useCallback(async () => {
         try {
@@ -61,7 +61,7 @@ const StockCountDetailPage = () => {
                 <EmptyState
                     title={notFound ? 'Stock count not found' : (error ?? 'Failed to load the stock count')}
                     action={notFound
-                        ? { label: 'Back to stock counts', onClick: () => navigate('/stock-counts') }
+                        ? { label: 'Back to stock counts', onClick: () => navigate('/inventory/stock-counts') }
                         : { label: 'Retry', onClick: () => { setLoading(true); load(); } }}
                 />
             </DetailPageTemplate>

@@ -88,7 +88,7 @@ describe('StockCountDetailPage', () => {
       renderPage();
       expect(await screen.findByText('Stock count not found')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Back to stock counts' }));
-      expect(h.navigate).toHaveBeenCalledWith('/stock-counts');
+      expect(h.navigate).toHaveBeenCalledWith('/inventory/stock-counts');
     });
 
     it('Given the server fails / When the page loads / Then the error shows with Retry that reloads the count', async () => {
