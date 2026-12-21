@@ -39,7 +39,7 @@ const TransferListPage = () => {
             title={t('transfers', 'Transfers')}
             description="Move stock between warehouses with an in-transit stage."
             count={rows.length}
-            primaryAction={<Button onClick={() => navigate('/transfers/new')}><Plus size={16} aria-hidden="true" /> {`New ${t('transfer', 'transfer').toLowerCase()}`}</Button>}
+            primaryAction={<Button onClick={() => navigate('/inventory/transfers/new')}><Plus size={16} aria-hidden="true" /> {`New ${t('transfer', 'transfer').toLowerCase()}`}</Button>}
             views={(
                 <Tabs
                     name="transfer-status"
@@ -68,7 +68,7 @@ const TransferListPage = () => {
                 ]}
                 rows={rows}
                 rowKey={(r: StockTransfer) => r.id}
-                onRowClick={(r: StockTransfer) => navigate(`/transfers/${r.id}`)}
+                onRowClick={(r: StockTransfer) => navigate(`/inventory/transfers/${r.id}`)}
             />
         </ListPageTemplate>
     );

@@ -72,12 +72,12 @@ describe('TransferListPage', () => {
   it('Given a transfer row / When it is clicked / Then the detail page opens', async () => {
     render(<TransferListPage />);
     fireEvent.click(await screen.findByText('TR-0001'));
-    expect(h.navigate).toHaveBeenCalledWith('/transfers/t1');
+    expect(h.navigate).toHaveBeenCalledWith('/inventory/transfers/t1');
   });
 
   it('Given the page / When New transfer is clicked / Then the form opens', async () => {
     render(<TransferListPage />);
     fireEvent.click(await screen.findByRole('button', { name: /new transfer/i }));
-    expect(h.navigate).toHaveBeenCalledWith('/transfers/new');
+    expect(h.navigate).toHaveBeenCalledWith('/inventory/transfers/new');
   });
 });

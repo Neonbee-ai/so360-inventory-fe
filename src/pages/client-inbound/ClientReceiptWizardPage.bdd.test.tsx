@@ -64,4 +64,30 @@ describe('ClientReceiptWizardPage (Pulse c0783437)', () => {
         expect(await screen.findByText(/ASN not found/)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /back to client inbound/i })).toBeInTheDocument();
     });
+    it('Given a received receipt, When it is confirmed, Then the ASN detail opens under the Inventory mount (Pulse 155bf15e)', async () => {
+        mockReceive.mockResolvedValue({ replayed: false, cross_dock: { status: 'not_applicable' }, asn: asn({ status: 'received' }) });
+        render(<ClientReceiptWizardPage />);
+        fireEvent.change(await screen.findByLabelText('Good quantity for Widget'), { target: { value: '10' } });
+        await confirmReceipt();
+        await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/inventory/client-inbound/asn-1'));
+    });
+    it('Given the wizard, When Cancel is clicked, Then it returns to the ASN detail under the Inventory mount (Pulse 155bf15e)', async () => {
+        render(<ClientReceiptWizardPage />);
+        await screen.findByLabelText('Good quantity for Widget');
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        expect(mockNavigate).toHaveBeenCalledWith('/inventory/client-inbound/asn-1');
+        expect(mockReceive).not.toHaveBeenCalled();
+    });
+    it('Given the ASN cannot be loaded, When Back to client inbound is clicked, Then it returns to the list under /inventory (Pulse 155bf15e)', async () => {
+        mockGet.mockRejectedValue(new Error('ASN not found'));
+        render(<ClientReceiptWizardPage />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Back to client inbound' }));
+        expect(mockNavigate).toHaveBeenCalledWith('/inventory/client-inbound');
+    });
+    it('Given a closed ASN, When Back to ASN is clicked, Then the ASN detail opens under /inventory (Pulse 155bf15e)', async () => {
+        mockGet.mockResolvedValue(asn({ status: 'closed' }));
+        render(<ClientReceiptWizardPage />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Back to ASN' }));
+        expect(mockNavigate).toHaveBeenCalledWith('/inventory/client-inbound/asn-1');
+    });
 });

@@ -34,7 +34,7 @@ const ClientAsnListPage = () => {
     }, [status, search, page, reloadKey]);
 
     const total = result?.total ?? 0;
-    const newAsn = <Button onClick={() => navigate('/client-inbound/new')}><Plus size={16} aria-hidden="true" /> New ASN</Button>;
+    const newAsn = <Button onClick={() => navigate('/inventory/client-inbound/new')}><Plus size={16} aria-hidden="true" /> New ASN</Button>;
 
     return (
         <ListPageTemplate
@@ -64,7 +64,7 @@ const ClientAsnListPage = () => {
             loading={loading}
             loadingColumns={7}
             isEmpty={!loading && !error && rows.length === 0}
-            empty={<EmptyState title={search ? 'No ASNs match this search.' : 'No ASNs in this stage.'} action={{ label: 'New ASN', onClick: () => navigate('/client-inbound/new') }} />}
+            empty={<EmptyState title={search ? 'No ASNs match this search.' : 'No ASNs in this stage.'} action={{ label: 'New ASN', onClick: () => navigate('/inventory/client-inbound/new') }} />}
             notice={error ? <Alert variant="error">{error} <Button variant="ghost" size="sm" onClick={() => setReloadKey((k) => k + 1)}>Retry</Button></Alert> : undefined}
             pagination={total > PAGE_SIZE ? (
                 <Pagination currentPage={page} totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))} totalItems={total} pageSize={PAGE_SIZE} onPageChange={setPage} />
@@ -83,7 +83,7 @@ const ClientAsnListPage = () => {
                 ]}
                 rows={rows}
                 rowKey={(r: ClientAsn) => r.id}
-                onRowClick={(r: ClientAsn) => navigate(`/client-inbound/${r.id}`)}
+                onRowClick={(r: ClientAsn) => navigate(`/inventory/client-inbound/${r.id}`)}
             />
         </ListPageTemplate>
     );

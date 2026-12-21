@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import React from 'react';
 
 const mockList = vi.fn();
 vi.mock('../../services/clientAsnService', async (orig) => ({ ...(await orig<any>()), clientAsnService: { list: (...a: any[]) => mockList(...a) }, loadWarehouses: vi.fn().mockResolvedValue([]) }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
 vi.mock('../../utils/formatters', () => ({ useInventoryFormatters: () => ({ formatDate: (d: string) => d, formatDateTime: (d: string) => d }) }));
 vi.mock('../../hooks/useOwnerNames', () => ({ useOwnerNames: () => ({ nameOf: () => 'Acme Client', names: {} }) }));
 
@@ -34,5 +35,25 @@ describe('ClientAsnListPage (Pulse c0783437)', () => {
         mockList.mockResolvedValue({ data: [], total: 0, page: 1, limit: 25, summary: { expected_today: 0, receiving: 0, with_variance: 0 } });
         render(<ClientAsnListPage />);
         await waitFor(() => expect(mockList).toHaveBeenCalledWith(expect.objectContaining({ page: 1 })));
+    });
+    it('Given the list, When New ASN is clicked, Then it opens the ASN form under the Inventory mount (Pulse 155bf15e)', async () => {
+        mockList.mockResolvedValue({ data: [], total: 0, page: 1, limit: 25, summary: { expected_today: 0, receiving: 0, with_variance: 0 } });
+        render(<ClientAsnListPage />);
+        const buttons = await screen.findAllByRole('button', { name: /New ASN/i });
+        fireEvent.click(buttons[0]);
+        expect(mockNavigate).toHaveBeenCalledWith('/inventory/client-inbound/new');
+    });
+    it('Given the list is empty, When the empty-state New ASN action is clicked, Then it opens the ASN form under the Inventory mount (Pulse 155bf15e)', async () => {
+        mockList.mockResolvedValue({ data: [], total: 0, page: 1, limit: 25, summary: { expected_today: 0, receiving: 0, with_variance: 0 } });
+        render(<ClientAsnListPage />);
+        fireEvent.click(await screen.findByTestId('empty-state-action'));
+        expect(mockNavigate).toHaveBeenCalledTimes(1);
+        expect(mockNavigate).toHaveBeenCalledWith('/inventory/client-inbound/new');
+    });
+    it('Given an ASN row, When it is clicked, Then its detail opens under the Inventory mount (Pulse 155bf15e)', async () => {
+        mockList.mockResolvedValue({ data: [row], total: 1, page: 1, limit: 25, summary: { expected_today: 0, receiving: 1, with_variance: 0 } });
+        render(<ClientAsnListPage />);
+        fireEvent.click(await screen.findByText('ASN-0001'));
+        expect(mockNavigate).toHaveBeenCalledWith('/inventory/client-inbound/a1');
     });
 });

@@ -67,7 +67,7 @@ describe('TransferFormPage owner field', () => {
     await user.click(screen.getByRole('button', { name: 'Create draft' }));
     await waitFor(() => expect(svc.createDraft).toHaveBeenCalled());
     expect(svc.createDraft.mock.calls[0][0]).not.toHaveProperty('owner_customer_id');
-    expect(h.navigate).toHaveBeenCalledWith('/transfers/t1');
+    expect(h.navigate).toHaveBeenCalledWith('/inventory/transfers/t1');
   });
 
   it('Given the flag is on / When the form renders / Then the Stock owner field is offered', async () => {

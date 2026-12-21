@@ -40,7 +40,7 @@ const HandlingUnitDetailPage = () => {
     const pickKey = useRef(newIdempotencyKey());
     const ownerNames = useOwnerNames([hu?.owner_customer_id], true);
 
-    const trail = [{ label: 'Handling units', to: '/handling-units', onClick: () => navigate('/handling-units') }];
+    const trail = [{ label: 'Handling units', to: '/inventory/handling-units', onClick: () => navigate('/inventory/handling-units') }];
 
     const load = useCallback(async () => {
         try {
@@ -110,7 +110,7 @@ const HandlingUnitDetailPage = () => {
     if (!hu) {
         return (
             <DetailPageTemplate title="Handling unit" trail={trail}>
-                <EmptyState title={error || 'Handling unit not found'} action={{ label: 'Back to handling units', onClick: () => navigate('/handling-units') }} />
+                <EmptyState title={error || 'Handling unit not found'} action={{ label: 'Back to handling units', onClick: () => navigate('/inventory/handling-units') }} />
             </DetailPageTemplate>
         );
     }
@@ -242,7 +242,7 @@ const HandlingUnitDetailPage = () => {
                         ]}
                         rows={hu.children}
                         rowKey={(c: HandlingUnit) => c.id}
-                        onRowClick={(c: HandlingUnit) => navigate(`/handling-units/${c.id}`)}
+                        onRowClick={(c: HandlingUnit) => navigate(`/inventory/handling-units/${c.id}`)}
                     />
                 </Card>
             )}

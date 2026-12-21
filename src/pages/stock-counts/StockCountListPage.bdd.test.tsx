@@ -150,7 +150,7 @@ describe('StockCountListPage', () => {
     renderPage();
     const table = await screen.findByTestId('stock-count-table');
     await user.click(within(table).getByText('Cycle B'));
-    expect(h.navigate).toHaveBeenCalledWith('/stock-counts/c2');
+    expect(h.navigate).toHaveBeenCalledWith('/inventory/stock-counts/c2');
   });
 
   it('Given the user lacks stockcounts.create / When the page renders / Then there is no New count button', async () => {
@@ -214,7 +214,7 @@ describe('StockCountListPage', () => {
       await user.type(screen.getByLabelText('Notes'), '  Aisle 4  ');
       await user.click(screen.getByRole('button', { name: 'Start count' }));
       await waitFor(() => expect(svc.create).toHaveBeenCalledWith({ warehouse_id: 'w1', notes: 'Aisle 4' }));
-      expect(h.navigate).toHaveBeenCalledWith('/stock-counts/new-1');
+      expect(h.navigate).toHaveBeenCalledWith('/inventory/stock-counts/new-1');
     });
 
     it('Given the flag is off / When the drawer opens / Then there is no Stock owner field and no owner is sent', async () => {
