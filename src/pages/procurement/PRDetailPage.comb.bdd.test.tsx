@@ -103,7 +103,7 @@ describe('PRDetailPage (Comb)', () => {
     mockGetPRDetail.mockResolvedValue(makePR({ description: 'x'.repeat(200), source_module: 'crm', source_id: 'ac0dedec-31d4-4a72-a954-86dbc4581724' }));
     render(<PRDetailPage />);
     const desc = (await screen.findByText('Description')).closest('div');
-    const origin = screen.getByText('Origin').closest('div');
+    const origin = screen.getByText('Origin', { selector: 'dt' }).closest('div');
     const total = screen.getByText('Estimated Total').closest('div');
     for (const row of [desc, origin, total]) expect(row?.className).toContain('sm:col-span-2');
   });
@@ -121,7 +121,7 @@ describe('PRDetailPage (Comb)', () => {
   it('Given an origin with no source id, When the Overview renders, Then Origin shows the module only, with no "undefined" or "null"', async () => {
     mockGetPRDetail.mockResolvedValue(makePR({ source_module: 'legacy_module', source_id: null }));
     render(<PRDetailPage />);
-    expect(await screen.findByText('Origin')).toBeTruthy();
+    expect(await screen.findByText('Origin', { selector: 'dt' })).toBeTruthy();
     expect(screen.getByText('legacy_module')).toBeTruthy();
     expect(screen.queryByText(/undefined|null/)).toBeNull();
   });

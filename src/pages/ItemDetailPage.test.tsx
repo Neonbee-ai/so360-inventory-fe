@@ -368,7 +368,8 @@ describe('ItemDetailPage', () => {
       render(<ItemDetailPage />);
       await waitFor(() => expect(screen.getAllByText('Premium Widget').length).toBeGreaterThan(0));
       fireEvent.click(screen.getByText('Ledger'));
-      await waitFor(() => expect(screen.getByText('-4')).toBeInTheDocument());
+      // -4 shows on the Ledger row and in the Physical Stock card (signed sum).
+      await waitFor(() => expect(screen.getAllByText('-4').length).toBeGreaterThan(0));
     });
   });
 
