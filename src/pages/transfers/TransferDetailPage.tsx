@@ -33,7 +33,7 @@ const TransferDetailPage = () => {
     const ownerNames = useOwnerNames([transfer?.owner_customer_id], ownerEnabled);
     const shipPicker = useShipOptions(transfer?.lines, transfer?.from_warehouse_id, shipOpen);
 
-    const trail = [{ label: t('transfers', 'Transfers'), to: '/transfers', onClick: () => navigate('/inventory/transfers') }];
+    const trail = [{ label: t('transfers', 'Transfers'), to: '/inventory/transfers', onClick: () => navigate('/inventory/transfers') }];
 
     const load = useCallback(async () => {
         try {

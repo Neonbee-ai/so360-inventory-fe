@@ -98,7 +98,7 @@ describe('TransferFormPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pick item' }));
     submitForm();
     expect(await screen.findByText('warehouse not found')).toBeInTheDocument();
-    expect(h.navigate).not.toHaveBeenCalledWith(expect.stringMatching(/^\/transfers\/.+/));
+    expect(h.navigate).not.toHaveBeenCalledWith(expect.stringMatching(/^\/inventory\/transfers\/.+/));
   });
 
   it('Given the form / When Cancel is clicked / Then it returns to the transfers list without creating anything', async () => {

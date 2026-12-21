@@ -37,7 +37,7 @@ const PutawayWizardPage = () => {
     const [error, setError] = useState<string | null>(null);
     const [done, setDone] = useState(false);
 
-    const trail = [{ label: 'Client inbound', to: '/client-inbound', onClick: () => navigate('/inventory/client-inbound') }];
+    const trail = [{ label: 'Client inbound', to: '/inventory/client-inbound', onClick: () => navigate('/inventory/client-inbound') }];
 
     useEffect(() => {
         let alive = true;
@@ -111,7 +111,7 @@ const PutawayWizardPage = () => {
         try {
             await clientAsnService.putaway({ idempotency_key: idempotencyKey.current, warehouse_id: warehouseId, moves });
             setDone(true);
-            navigate(asnId ? `/client-inbound/${asnId}` : '/client-inbound');
+            navigate(asnId ? `/inventory/client-inbound/${asnId}` : '/inventory/client-inbound');
         } catch (err: unknown) {
             setError(errorMessage(err, 'Putaway failed'));
         } finally {
@@ -149,7 +149,7 @@ const PutawayWizardPage = () => {
             description="Move received stock into bins. The warehouse balance does not change and the client keeps ownership."
             trail={trail}
             loading={loading}
-            onCancel={() => navigate(asnId ? `/client-inbound/${asnId}` : '/client-inbound')}
+            onCancel={() => navigate(asnId ? `/inventory/client-inbound/${asnId}` : '/inventory/client-inbound')}
             onFinish={finish}
             finishLabel="Confirm putaway"
             finishing={saving || done}

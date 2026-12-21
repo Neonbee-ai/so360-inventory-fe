@@ -17,7 +17,7 @@ const TransferFormPage = () => {
     const navigate = useNavigate();
     const { t } = useVocabulary();
     const ownerEnabled = isClientOwnedStockEnabled(useShellBridge());
-    const trail = [{ label: t('transfers', 'Transfers'), to: '/transfers', onClick: () => navigate('/inventory/transfers') }];
+    const trail = [{ label: t('transfers', 'Transfers'), to: '/inventory/transfers', onClick: () => navigate('/inventory/transfers') }];
     const [warehouses, setWarehouses] = useState<Array<{ id: string; name: string }>>([]);
     const [form, setForm] = useState({ from: '', to: '', expected_at: '', reference: '', notes: '', owner: '' });
     const [lines, setLines] = useState<Line[]>([{ item_id: '', name: '', quantity: 1 }]);

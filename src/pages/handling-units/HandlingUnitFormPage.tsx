@@ -11,7 +11,7 @@ import { HU_TYPE_OPTIONS } from './handlingUnitStatus';
 const HandlingUnitFormPage = () => {
     const navigate = useNavigate();
     const ownerEnabled = isClientOwnedStockEnabled(useShellBridge());
-    const trail = [{ label: 'Handling units', to: '/handling-units', onClick: () => navigate('/inventory/handling-units') }];
+    const trail = [{ label: 'Handling units', to: '/inventory/handling-units', onClick: () => navigate('/inventory/handling-units') }];
     const [warehouses, setWarehouses] = useState<WarehouseRef[]>([]);
     const [huType, setHuType] = useState<HuType>('pallet');
     const [warehouseId, setWarehouseId] = useState('');
