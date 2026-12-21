@@ -11,10 +11,12 @@ const sources = import.meta.glob(['./**/*.tsx', './**/*.ts', '!./**/*.test.*', '
 
 export const SHELL_ROOTS = ['/inventory', '/procurement', '/vendors', '/org/billing'];
 
-const LITERAL_PATH = /['`](\/[^'`$]*)/g;
-const TRAIL_TO = /\bto:\s*['`](\/[^'`$]*)/g;
+const LITERAL_PATH = /['"`](\/[^'"`$]*)/g;
+const TRAIL_TO = /\bto(?::\s*|=\{?\s*)['"`](\/[^'"`$]*)/g;
 
+// "/" alone is the Shell dashboard (used by the hidden-feature fallback in App.tsx).
 const underShellRoot = (path: string): boolean =>
+  path === '/' ||
   SHELL_ROOTS.some((root) => path === root || path.startsWith(`${root}/`) || path.startsWith(`${root}?`));
 
 /** The text of each navigate(...) call's arguments, balanced over parentheses. */
@@ -58,6 +60,10 @@ describe('Absolute navigation stays inside a Shell mount', () => {
 
   it('Given a trail item whose to: is a bare path, Then it is reported', () => {
     expect(offendersIn('x.tsx', "const trail = [{ label: 'Transfers', to: '/transfers' }];")).toHaveLength(1);
+  });
+
+  it('Given double quotes or a JSX to= prop with a bare path, Then it is reported', () => {
+    expect(offendersIn('x.tsx', 'navigate("/transfers/new"); <Link to="/stock-counts" />')).toHaveLength(2);
   });
 
   it('Given paths under the Shell roots, Then nothing is reported', () => {

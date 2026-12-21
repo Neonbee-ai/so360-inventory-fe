@@ -42,13 +42,13 @@ describe('ClientAsnDetailPage (Pulse c0783437)', () => {
     it('Given a receiving ASN, Then a Receive action is offered and it opens the receipt wizard', async () => {
         render(<ClientAsnDetailPage />);
         fireEvent.click(await screen.findByRole('button', { name: 'Receive' }));
-        expect(mockNavigate).toHaveBeenCalledWith('/client-inbound/asn-1/receive');
+        expect(mockNavigate).toHaveBeenCalledWith('/inventory/client-inbound/asn-1/receive');
     });
     it('Given a received putaway ASN, Then Put away is offered and carries the ASN id', async () => {
         mockGet.mockResolvedValue(asn({ status: 'received' }));
         render(<ClientAsnDetailPage />);
         fireEvent.click(await screen.findByRole('button', { name: 'Put away' }));
-        expect(mockNavigate).toHaveBeenCalledWith('/client-inbound/putaway?asn=asn-1');
+        expect(mockNavigate).toHaveBeenCalledWith('/inventory/client-inbound/putaway?asn=asn-1');
     });
     it('Given a received cross-dock ASN, Then Put away is not offered', async () => {
         mockGet.mockResolvedValue(asn({ status: 'received', is_cross_dock: true, cross_dock_ship_to: { name: 'Shop', city: 'Dubai', country: 'AE' } }));
