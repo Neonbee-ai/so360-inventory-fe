@@ -38,10 +38,10 @@ describe('HandlingUnitListPage (W3.3, Pulse 524be24b)', () => {
         render(<HandlingUnitListPage />);
         expect(await screen.findByText(/Network down/)).toBeInTheDocument();
     });
-    it('Given a row, When it is clicked, Then the detail route opens for that unit', async () => {
+    it('Given a row, When it is clicked, Then the detail route opens for that unit under the Inventory mount (Pulse 905ab823)', async () => {
         render(<HandlingUnitListPage />);
         fireEvent.click(await screen.findByText('00123456780000000011'));
-        expect(mockNavigate).toHaveBeenCalledWith(expect.stringContaining('hu-1'));
+        expect(mockNavigate).toHaveBeenCalledWith('/inventory/handling-units/hu-1');
     });
     it('Given a status tab, When it is chosen, Then the list is reloaded for that status', async () => {
         render(<HandlingUnitListPage />);
@@ -49,10 +49,10 @@ describe('HandlingUnitListPage (W3.3, Pulse 524be24b)', () => {
         fireEvent.click(screen.getByRole('tab', { name: /open/i }));
         await waitFor(() => expect(mockList).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'open' })));
     });
-    it('Given a create action, When it is clicked, Then the new-unit route opens', async () => {
+    it('Given a create action, When it is clicked, Then the new-unit route opens under the Inventory mount (Pulse 905ab823)', async () => {
         render(<HandlingUnitListPage />);
         await screen.findByText('00123456780000000011');
         fireEvent.click(screen.getAllByRole('button', { name: /new|create|add/i })[0]);
-        expect(mockNavigate).toHaveBeenCalledWith(expect.stringContaining('handling-units/new'));
+        expect(mockNavigate).toHaveBeenCalledWith('/inventory/handling-units/new');
     });
 });
