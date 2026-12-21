@@ -90,6 +90,9 @@ const RFQ_FLAG = 'submodule:inventory:rfq';
 const RETURN_FLAG = 'action:inventory:procurement:return_pr';
 const COVERAGE_FLAG = 'submodule:inventory:demand_coverage';
 
+/** Source ids are UUIDs: show the short form so the Origin reference fits its cell. */
+export const shortSourceRef = (id: string) => (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id) ? id.slice(0, 8) : id);
+
 /** Route of the originating record, per source module (link shown only when the viewer has that module). */
 const SOURCE_ROUTES: Record<string, { label: string; flag: string; path: (id: string) => string }> = {
     manufacturing: { label: 'Manufacturing order', flag: 'module:manufacturing', path: (id) => `/manufacturing/orders/${id}` },
@@ -414,7 +417,7 @@ const PRDetailPage = () => {
 
     const originLabel = (module?: string | null, sourceId?: string | null, version?: number | null, changePending?: boolean) => {
         const route = module ? SOURCE_ROUTES[module] : undefined;
-        const text = `${route?.label || module}${sourceId ? ` ${sourceId}` : ''}${version ? ` v${version}` : ''}`;
+        const text = `${route?.label || module}${sourceId ? ` ${shortSourceRef(sourceId)}` : ''}${version ? ` v${version}` : ''}`;
         const linkable = !!(route && sourceId && flagOn(route.flag));
         return (
             <span className="inline-flex flex-wrap items-center gap-2">
@@ -429,11 +432,12 @@ const PRDetailPage = () => {
         pr.department_id ? { label: 'Department', value: departmentName || 'Department assigned' } : null,
         { label: 'Required Date', value: pr.required_date ? formatters.formatDate(pr.required_date) : 'Not set' },
         { label: 'Created', value: formatters.formatDateTime(pr.created_at) },
-        pr.description ? { label: 'Description', value: pr.description } : null,
-        pr.status === 'returned' && pr.metadata?.returned?.reason ? { label: 'Returned for clarification', value: pr.metadata.returned.reason } : null,
-        pr.source_module ? { label: 'Origin', value: originLabel(pr.source_module, pr.source_id, pr.source_version, pr.source_change_pending) } : null,
-        { label: 'Estimated Total', value: `${formatters.formatCurrency(totalAmount)} (${pr.pr_lines?.length || 0} line items)` },
-    ].filter(Boolean) as { label: string; value: React.ReactNode }[];
+        // Long free text and references get a full-width row so they never collide with the neighbouring cell.
+        pr.description ? { label: 'Description', value: pr.description, span: 2 } : null,
+        pr.status === 'returned' && pr.metadata?.returned?.reason ? { label: 'Returned for clarification', value: pr.metadata.returned.reason, span: 2 } : null,
+        pr.source_module ? { label: 'Origin', value: originLabel(pr.source_module, pr.source_id, pr.source_version, pr.source_change_pending), span: 2 } : null,
+        { label: 'Estimated Total', value: `${formatters.formatCurrency(totalAmount)} (${pr.pr_lines?.length || 0} line items)`, span: 2 },
+    ].filter(Boolean) as { label: string; value: React.ReactNode; span?: number }[];
 
 
     // Header errors for fields that are not editable in this drawer (e.g. cost allocation) still need to be seen.

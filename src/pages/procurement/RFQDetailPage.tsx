@@ -114,6 +114,8 @@ const RFQDetailPage = () => {
             await fetchRFQ();
         } catch (err) {
             toast.error(getErrorMessage(err, 'Failed to send RFQ'));
+            // A delivery failure (RFQ_DELIVERY_FAILED) records per-vendor Failed rows: reload so Retry shows.
+            await fetchRFQ();
         } finally {
             setBusy(null);
         }
@@ -137,6 +139,8 @@ const RFQDetailPage = () => {
         } catch (err) {
             // Keep the selector open with the selection intact so the user can retry.
             toast.error(getErrorMessage(err, 'Failed to invite vendors'));
+            // Vendors attached before a delivery failure stay on the RFQ as Failed: reload so they show.
+            await fetchRFQ();
         } finally {
             setBusy(null);
         }
