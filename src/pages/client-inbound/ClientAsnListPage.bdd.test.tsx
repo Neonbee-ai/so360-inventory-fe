@@ -43,4 +43,17 @@ describe('ClientAsnListPage (Pulse c0783437)', () => {
         fireEvent.click(buttons[0]);
         expect(mockNavigate).toHaveBeenCalledWith('/inventory/client-inbound/new');
     });
+    it('Given the list is empty, When the empty-state New ASN action is clicked, Then it opens the ASN form under the Inventory mount (Pulse 155bf15e)', async () => {
+        mockList.mockResolvedValue({ data: [], total: 0, page: 1, limit: 25, summary: { expected_today: 0, receiving: 0, with_variance: 0 } });
+        render(<ClientAsnListPage />);
+        fireEvent.click(await screen.findByTestId('empty-state-action'));
+        expect(mockNavigate).toHaveBeenCalledTimes(1);
+        expect(mockNavigate).toHaveBeenCalledWith('/inventory/client-inbound/new');
+    });
+    it('Given an ASN row, When it is clicked, Then its detail opens under the Inventory mount (Pulse 155bf15e)', async () => {
+        mockList.mockResolvedValue({ data: [row], total: 1, page: 1, limit: 25, summary: { expected_today: 0, receiving: 1, with_variance: 0 } });
+        render(<ClientAsnListPage />);
+        fireEvent.click(await screen.findByText('ASN-0001'));
+        expect(mockNavigate).toHaveBeenCalledWith('/inventory/client-inbound/a1');
+    });
 });

@@ -107,4 +107,20 @@ describe('TransferFormPage', () => {
     expect(h.navigate).toHaveBeenCalledWith('/inventory/transfers');
     expect(h.createDraft).not.toHaveBeenCalled();
   });
+
+  it('Given the form / When the breadcrumb is read / Then every link is under /inventory/ (Pulse 905ab823)', async () => {
+    render(<TransferFormPage />);
+    await screen.findByLabelText('From warehouse');
+    const hrefs = Array.from(document.querySelectorAll('nav[aria-label="Breadcrumb"] a')).map((a) => a.getAttribute('href') ?? '');
+    expect(hrefs.length).toBeGreaterThan(0);
+    hrefs.forEach((href) => expect(href.startsWith('/inventory/')).toBe(true));
+    expect(hrefs).toContain('/inventory/transfers');
+  });
+
+  it('Given the form / When Back to Transfers is clicked / Then it returns to the list under /inventory (Pulse 905ab823)', async () => {
+    render(<TransferFormPage />);
+    await screen.findByLabelText('From warehouse');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Transfers' }));
+    expect(h.navigate).toHaveBeenCalledWith('/inventory/transfers');
+  });
 });

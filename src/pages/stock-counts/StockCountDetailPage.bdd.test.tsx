@@ -391,4 +391,22 @@ describe('StockCountDetailPage', () => {
       expect(screen.getByText('Own stock')).toBeInTheDocument();
     });
   });
+
+  describe('Inventory mount navigation (Pulse 905ab823)', () => {
+    it('Given a loaded count / When the breadcrumb is read / Then every link is under /inventory/', async () => {
+      renderPage();
+      await screen.findByTestId('count-sheet');
+      const hrefs = Array.from(document.querySelectorAll('nav[aria-label="Breadcrumb"] a')).map((a) => a.getAttribute('href') ?? '');
+      expect(hrefs.length).toBeGreaterThan(0);
+      hrefs.forEach((href) => expect(href.startsWith('/inventory/')).toBe(true));
+      expect(hrefs).toContain('/inventory/stock-counts');
+    });
+
+    it('Given a loaded count / When Back to Stock counts is clicked / Then it returns to the list under /inventory', async () => {
+      renderPage();
+      await screen.findByTestId('count-sheet');
+      fireEvent.click(screen.getByRole('button', { name: 'Back to Stock counts' }));
+      expect(h.navigate).toHaveBeenCalledWith('/inventory/stock-counts');
+    });
+  });
 });
