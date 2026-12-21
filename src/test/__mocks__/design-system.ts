@@ -519,7 +519,7 @@ export const Stepper = ({ steps = [], current = 0, onStepClick, 'data-testid': t
     h('li', { key: s.label, 'aria-current': i === current ? 'step' : undefined, 'data-state': i < current ? 'done' : i === current ? 'current' : 'todo', onClick: onStepClick ? () => onStepClick(i) : undefined }, s.label)));
 export const DescriptionList = ({ items = [], title, emptyValue = '-', 'data-testid': testId }: any) =>
   h('dl', { 'data-testid': testId }, title ? h('h3', null, title) : null, items.map((it: any, i: number) =>
-    h(React.Fragment, { key: `${it.label}-${i}` }, h('dt', null, it.label), h('dd', null, it.value ?? emptyValue))));
+    h('div', { key: `${it.label}-${i}`, className: (it.span ?? 1) >= 2 ? 'sm:col-span-2' : '' }, h('dt', null, it.label), h('dd', null, it.value ?? emptyValue))));
 export const ResultState = ({ status, title, description, primaryAction, secondaryAction, 'data-testid': testId }: any) =>
   h('div', { role: 'status', 'data-status': status, 'data-testid': testId }, h('h2', null, title), description ? h('p', null, description) : null, primaryAction ?? null, secondaryAction ?? null);
 export const StatCard = ({ label, value, hint, 'data-testid': testId }: any) =>
