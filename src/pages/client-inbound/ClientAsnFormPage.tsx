@@ -15,7 +15,7 @@ const EMPTY_SHIP_TO: CrossDockShipTo = { name: '', line1: '', city: '' };
 
 const ClientAsnFormPage = () => {
     const navigate = useNavigate();
-    const trail = [{ label: 'Client inbound', to: '/client-inbound', onClick: () => navigate('/client-inbound') }];
+    const trail = [{ label: 'Client inbound', to: '/inventory/client-inbound', onClick: () => navigate('/inventory/client-inbound') }];
     const [warehouses, setWarehouses] = useState<WarehouseRef[]>([]);
     const [form, setForm] = useState({ owner: '', warehouse: '', client_reference: '', carrier_name: '', expected_at: '', notes: '', is_cross_dock: false });
     const [shipTo, setShipTo] = useState<CrossDockShipTo>(EMPTY_SHIP_TO);
@@ -59,7 +59,7 @@ const ClientAsnFormPage = () => {
                     ...(l.batch_number.trim() ? { batch_number: l.batch_number.trim() } : {}),
                 })),
             });
-            navigate(`/client-inbound/${created.id}`);
+            navigate(`/inventory/client-inbound/${created.id}`);
         } catch (err: unknown) {
             setError(errorMessage(err, 'Failed to create ASN'));
         } finally {
@@ -100,7 +100,7 @@ const ClientAsnFormPage = () => {
             trail={trail}
             formId="client-asn-form"
             onSubmit={submit}
-            onCancel={() => navigate('/client-inbound')}
+            onCancel={() => navigate('/inventory/client-inbound')}
             primaryAction={<Button type="submit" form="client-asn-form" loading={submitting} disabled={submitting || complete.length === 0}>Create ASN</Button>}
         >
             <Stack gap="region">

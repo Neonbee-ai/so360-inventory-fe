@@ -179,6 +179,27 @@ describe('TransferDetailPage', () => {
     render(<TransferDetailPage />);
     expect(await screen.findByText('Transfer not found')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Back to transfers'));
-    expect(h.navigate).toHaveBeenCalledWith('/transfers');
+    expect(h.navigate).toHaveBeenCalledWith('/inventory/transfers');
+  });
+
+  // PageTrail renders each `to` as a real <a href>, so a bare path breaks open-in-new-tab under the Shell mount.
+  const trailHrefs = () => Array.from(document.querySelectorAll('nav[aria-label="Breadcrumb"] a')).map((a) => a.getAttribute('href') ?? '');
+
+  it('Given a loaded transfer / When the breadcrumb is read / Then every link is under /inventory/ (Pulse 905ab823)', async () => {
+    h.get.mockResolvedValue(transfer('draft'));
+    render(<TransferDetailPage />);
+    await screen.findByRole('button', { name: 'Ship' });
+    const hrefs = trailHrefs();
+    expect(hrefs.length).toBeGreaterThan(0);
+    hrefs.forEach((href) => expect(href.startsWith('/inventory/')).toBe(true));
+    expect(hrefs).toContain('/inventory/transfers');
+  });
+
+  it('Given a loaded transfer / When Back to Transfers is clicked / Then it returns to the list under /inventory (Pulse 905ab823)', async () => {
+    h.get.mockResolvedValue(transfer('draft'));
+    render(<TransferDetailPage />);
+    await screen.findByRole('button', { name: 'Ship' });
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Transfers' }));
+    expect(h.navigate).toHaveBeenCalledWith('/inventory/transfers');
   });
 });

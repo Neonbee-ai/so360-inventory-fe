@@ -83,13 +83,13 @@ const StockCountListPage = () => {
                     ]}
                     rows={rows}
                     rowKey={(c: StockCount) => c.id}
-                    onRowClick={(c: StockCount) => navigate(`/stock-counts/${c.id}`)}
+                    onRowClick={(c: StockCount) => navigate(`/inventory/stock-counts/${c.id}`)}
                 />
             </ListPageTemplate>
             <StockCountCreateDrawer
                 open={creating}
                 onClose={() => setCreating(false)}
-                onCreated={(c) => { setCreating(false); navigate(`/stock-counts/${c.id}`); }}
+                onCreated={(c) => { setCreating(false); navigate(`/inventory/stock-counts/${c.id}`); }}
                 warehouses={warehouses}
                 ownerEnabled={ownerEnabled}
             />
