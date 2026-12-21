@@ -29,6 +29,7 @@ import { useInventoryFormatters, useInventoryCurrencySymbol } from '../utils/for
 import { parseUtcDate } from '../utils/datetime';
 import { useActivity, useShellBridge } from '@so360/shell-context';
 import { isHsnSacMasterEnabled, hsnValidationWarning, hsnKindLabel } from '../utils/hsnSac';
+import { signedLedgerQuantity, formatLedgerQuantity, physicalStock } from '../utils/ledgerQuantity';
 
 // Edit-mode tabs load on demand: view mode (the default) never needs them.
 const BasicInfoTab = lazy(() => import('./item-create/tabs/BasicInfoTab'));
@@ -113,6 +114,9 @@ const ItemDetailPage = () => {
     const dealLineTasksOn = shellBridge?.isFeatureEnabled?.('submodule:projects:deal_line_tasks') === true;
     const [item, setItem] = useState<Item | null>(null);
     const [ledger, setLedger] = useState<StockMovement[]>([]);
+    // Live on-hand total from stock balances (the ledger is paginated, so its
+    // sum is not the stock). null until loaded or when unavailable.
+    const [balanceTotal, setBalanceTotal] = useState<number | null>(null);
     const [salesHistory, setSalesHistory] = useState<ItemSalesHistory | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -173,6 +177,15 @@ const ItemDetailPage = () => {
             if (itemData) {
                 setItem(itemData);
                 setLedger(ledgerData);
+                // Physical Stock comes from the live balances; never block on it.
+                if (typeof inventoryService.getStockAvailability === 'function') {
+                    Promise.resolve(inventoryService.getStockAvailability(id))
+                        .then((a: any) => {
+                            const total = a?.total ?? a?.total_quantity;
+                            setBalanceTotal(total != null ? Number(total) : null);
+                        })
+                        .catch(() => setBalanceTotal(null));
+                }
                 // Sales history is supplementary — never block the page on it.
                 inventoryService
                     .getItemSalesHistory(id)
@@ -431,7 +444,7 @@ const ItemDetailPage = () => {
     if (!item) return null;
 
     // ── Derived Values ────────────────────────────────
-    const totalStock = ledger.reduce((acc, curr) => acc + Number(curr.quantity), 0);
+    const totalStock = physicalStock(balanceTotal, ledger);
     const classification = ITEM_CLASSIFICATIONS.find(c => c.value === item.type);
     const ClassIcon = classification?.icon || Package;
     const hasImages = item.image_urls && item.image_urls.length > 0;
@@ -477,8 +490,8 @@ const ItemDetailPage = () => {
             key: 'quantity',
             header: 'Quantity',
             render: (entry: StockMovement) => (
-                <span className={`font-bold ${entry.quantity > 0 ? 'text-success' : 'text-danger'}`}>
-                    {entry.quantity > 0 ? '+' : ''}{entry.quantity}
+                <span className={`font-bold ${signedLedgerQuantity(entry) > 0 ? 'text-success' : 'text-danger'}`}>
+                    {formatLedgerQuantity(entry)}
                 </span>
             )
         },
