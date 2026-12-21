@@ -98,6 +98,14 @@ describe('RFQDetailPage (Comb)', () => {
     await waitFor(() => expect(mockSend).toHaveBeenCalledWith('rfq-1'));
   });
 
+  it('Given every invitation bounces, When Send to Vendors fails with RFQ_DELIVERY_FAILED, Then the RFQ is reloaded so the Failed rows show', async () => {
+    mockSend.mockRejectedValue(Object.assign(new Error('The RFQ was not sent'), { response: { status: 422, data: { code: 'RFQ_DELIVERY_FAILED' } } }));
+    render(<RFQDetailPage />);
+    fireEvent.click(await screen.findByText('Send to Vendors'));
+    await waitFor(() => expect(mockSend).toHaveBeenCalledWith('rfq-1'));
+    await waitFor(() => expect(mockGetRFQ).toHaveBeenCalledTimes(2));
+  });
+
   it('Given an awarded RFQ, When it loads, Then send, record and cancel actions are hidden', async () => {
     mockGetRFQ.mockResolvedValue(makeRFQ({ status: 'awarded' }));
     render(<RFQDetailPage />);
@@ -144,5 +152,32 @@ describe('RFQDetailPage line vendor fields (Pulse e42a8604)', () => {
     render(<RFQDetailPage />);
     await screen.findByText('Cement bag');
     expect(screen.queryByText('Supplier SKU')).toBeNull();
+  });
+  it('Given a failed send that recorded a Failed invitation, When the RFQ reloads, Then the vendor shows failed with Retry and the RFQ stays draft', async () => {
+    mockSend.mockRejectedValue(Object.assign(new Error('The RFQ was not sent'), { response: { status: 422, data: { code: 'RFQ_DELIVERY_FAILED' } } }));
+    mockGetRFQ
+      .mockResolvedValueOnce(makeRFQ())
+      .mockResolvedValue(makeRFQ({ rfq_vendors: [{ id: 'rv1', vendor_id: 'v1', vendor_name: 'Acme', status: 'invited', delivery_status: 'failed', delivery_error: 'No contact email on the vendor' }] }));
+    render(<RFQDetailPage />);
+    fireEvent.click(await screen.findByText('Send to Vendors'));
+    expect(await screen.findByText('Retry')).toBeTruthy();
+    expect(screen.getByText('No contact email on the vendor')).toBeTruthy();
+    expect(screen.getByText('Send to Vendors')).toBeTruthy();
+  });
+
+  it('Given a failed send, When the error is handled, Then the RFQ is reloaded exactly once more (no loop)', async () => {
+    mockSend.mockRejectedValue(new Error('boom'));
+    render(<RFQDetailPage />);
+    fireEvent.click(await screen.findByText('Send to Vendors'));
+    await waitFor(() => expect(mockGetRFQ).toHaveBeenCalledTimes(2));
+    await new Promise(r => setTimeout(r, 50));
+    expect(mockGetRFQ).toHaveBeenCalledTimes(2);
+  });
+
+  it('Given a successful send, When it completes, Then the RFQ is reloaded once', async () => {
+    mockSend.mockResolvedValue({});
+    render(<RFQDetailPage />);
+    fireEvent.click(await screen.findByText('Send to Vendors'));
+    await waitFor(() => expect(mockGetRFQ).toHaveBeenCalledTimes(2));
   });
 });
