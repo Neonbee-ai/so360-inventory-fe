@@ -18,7 +18,7 @@ const ClientAsnDetailPage = () => {
     const [error, setError] = useState<string | null>(null);
     const ownerNames = useOwnerNames([asn?.owner_customer_id], true);
 
-    const trail = [{ label: 'Client inbound', to: '/client-inbound', onClick: () => navigate('/client-inbound') }];
+    const trail = [{ label: 'Client inbound', to: '/client-inbound', onClick: () => navigate('/inventory/client-inbound') }];
 
     const load = useCallback(async () => {
         try {
@@ -52,7 +52,7 @@ const ClientAsnDetailPage = () => {
     if (!asn) {
         return (
             <DetailPageTemplate title="ASN" trail={trail}>
-                <EmptyState title={error || 'ASN not found'} action={{ label: 'Back to client inbound', onClick: () => navigate('/client-inbound') }} />
+                <EmptyState title={error || 'ASN not found'} action={{ label: 'Back to client inbound', onClick: () => navigate('/inventory/client-inbound') }} />
             </DetailPageTemplate>
         );
     }
@@ -79,9 +79,9 @@ const ClientAsnDetailPage = () => {
     const needsOutbound = asn.is_cross_dock && !asn.cross_dock_order_id && (asn.status === 'received' || asn.status === 'closed');
     const primaryAction =
         asn.status === 'draft' ? <Button onClick={submit} loading={busy}>Submit</Button>
-        : asn.status === 'submitted' || asn.status === 'receiving' ? <Button onClick={() => navigate(`/client-inbound/${asn.id}/receive`)}>Receive</Button>
+        : asn.status === 'submitted' || asn.status === 'receiving' ? <Button onClick={() => navigate(`/inventory/client-inbound/${asn.id}/receive`)}>Receive</Button>
         : needsOutbound ? <Button onClick={createOutbound} loading={busy}>Retry outbound order</Button>
-        : asn.status === 'received' && !asn.is_cross_dock ? <Button onClick={() => navigate(`/client-inbound/putaway?asn=${asn.id}`)}>Put away</Button>
+        : asn.status === 'received' && !asn.is_cross_dock ? <Button onClick={() => navigate(`/inventory/client-inbound/putaway?asn=${asn.id}`)}>Put away</Button>
         : undefined;
     const overflowActions = [
         ...(asn.status === 'draft' || asn.status === 'submitted' ? [{ label: 'Cancel ASN', danger: true, onSelect: cancel }] : []),

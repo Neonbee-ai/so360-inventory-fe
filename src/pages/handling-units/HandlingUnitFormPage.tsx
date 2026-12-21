@@ -11,7 +11,7 @@ import { HU_TYPE_OPTIONS } from './handlingUnitStatus';
 const HandlingUnitFormPage = () => {
     const navigate = useNavigate();
     const ownerEnabled = isClientOwnedStockEnabled(useShellBridge());
-    const trail = [{ label: 'Handling units', to: '/handling-units', onClick: () => navigate('/handling-units') }];
+    const trail = [{ label: 'Handling units', to: '/handling-units', onClick: () => navigate('/inventory/handling-units') }];
     const [warehouses, setWarehouses] = useState<WarehouseRef[]>([]);
     const [huType, setHuType] = useState<HuType>('pallet');
     const [warehouseId, setWarehouseId] = useState('');
@@ -36,7 +36,7 @@ const HandlingUnitFormPage = () => {
                 warehouse_id: warehouseId,
                 ...(ownerEnabled ? ownerBody(owner) : {}),
             });
-            navigate(`/handling-units/${created.id}`);
+            navigate(`/inventory/handling-units/${created.id}`);
         } catch (err: unknown) {
             setError(errorMessage(err, 'Could not create the handling unit'));
         } finally {
@@ -51,7 +51,7 @@ const HandlingUnitFormPage = () => {
             trail={trail}
             formId="handling-unit-form"
             onSubmit={submit}
-            onCancel={() => navigate('/handling-units')}
+            onCancel={() => navigate('/inventory/handling-units')}
             primaryAction={<Button type="submit" form="handling-unit-form" loading={submitting} disabled={submitting || !warehouseId}>Create handling unit</Button>}
         >
             <Stack gap="region">

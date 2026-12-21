@@ -179,6 +179,6 @@ describe('TransferDetailPage', () => {
     render(<TransferDetailPage />);
     expect(await screen.findByText('Transfer not found')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Back to transfers'));
-    expect(h.navigate).toHaveBeenCalledWith('/transfers');
+    expect(h.navigate).toHaveBeenCalledWith('/inventory/transfers');
   });
 });
