@@ -40,7 +40,7 @@ const HandlingUnitDetailPage = () => {
     const pickKey = useRef(newIdempotencyKey());
     const ownerNames = useOwnerNames([hu?.owner_customer_id], true);
 
-    const trail = [{ label: 'Handling units', to: '/handling-units', onClick: () => navigate('/inventory/handling-units') }];
+    const trail = [{ label: 'Handling units', to: '/inventory/handling-units', onClick: () => navigate('/inventory/handling-units') }];
 
     const load = useCallback(async () => {
         try {

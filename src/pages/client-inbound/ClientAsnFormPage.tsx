@@ -15,7 +15,7 @@ const EMPTY_SHIP_TO: CrossDockShipTo = { name: '', line1: '', city: '' };
 
 const ClientAsnFormPage = () => {
     const navigate = useNavigate();
-    const trail = [{ label: 'Client inbound', to: '/client-inbound', onClick: () => navigate('/inventory/client-inbound') }];
+    const trail = [{ label: 'Client inbound', to: '/inventory/client-inbound', onClick: () => navigate('/inventory/client-inbound') }];
     const [warehouses, setWarehouses] = useState<WarehouseRef[]>([]);
     const [form, setForm] = useState({ owner: '', warehouse: '', client_reference: '', carrier_name: '', expected_at: '', notes: '', is_cross_dock: false });
     const [shipTo, setShipTo] = useState<CrossDockShipTo>(EMPTY_SHIP_TO);

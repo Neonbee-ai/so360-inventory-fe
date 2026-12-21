@@ -40,8 +40,8 @@ const ClientReceiptWizardPage = () => {
     const [error, setError] = useState<string | null>(null);
 
     const trail = [
-        { label: 'Client inbound', to: '/client-inbound', onClick: () => navigate('/inventory/client-inbound') },
-        { label: asn?.asn_number ?? 'ASN', to: `/client-inbound/${id}`, onClick: () => navigate(`/inventory/client-inbound/${id}`) },
+        { label: 'Client inbound', to: '/inventory/client-inbound', onClick: () => navigate('/inventory/client-inbound') },
+        { label: asn?.asn_number ?? 'ASN', to: `/inventory/client-inbound/${id}`, onClick: () => navigate(`/inventory/client-inbound/${id}`) },
     ];
 
     useEffect(() => {

@@ -18,7 +18,7 @@ const ClientAsnDetailPage = () => {
     const [error, setError] = useState<string | null>(null);
     const ownerNames = useOwnerNames([asn?.owner_customer_id], true);
 
-    const trail = [{ label: 'Client inbound', to: '/client-inbound', onClick: () => navigate('/inventory/client-inbound') }];
+    const trail = [{ label: 'Client inbound', to: '/inventory/client-inbound', onClick: () => navigate('/inventory/client-inbound') }];
 
     const load = useCallback(async () => {
         try {

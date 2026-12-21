@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import React from 'react';
 
 const mockList = vi.fn();
@@ -40,7 +40,7 @@ describe('ClientAsnListPage (Pulse c0783437)', () => {
         mockList.mockResolvedValue({ data: [], total: 0, page: 1, limit: 25, summary: { expected_today: 0, receiving: 0, with_variance: 0 } });
         render(<ClientAsnListPage />);
         const buttons = await screen.findAllByRole('button', { name: /New ASN/i });
-        buttons[0].click();
+        fireEvent.click(buttons[0]);
         expect(mockNavigate).toHaveBeenCalledWith('/inventory/client-inbound/new');
     });
 });

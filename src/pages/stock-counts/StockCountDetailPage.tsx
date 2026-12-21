@@ -35,7 +35,7 @@ const StockCountDetailPage = () => {
     const postingRef = useRef(false);
     const ownerNames = useOwnerNames([count?.owner_customer_id], ownerEnabled);
 
-    const trail = [{ label: 'Stock counts', to: '/stock-counts', onClick: () => navigate('/inventory/stock-counts') }];
+    const trail = [{ label: 'Stock counts', to: '/inventory/stock-counts', onClick: () => navigate('/inventory/stock-counts') }];
 
     const load = useCallback(async () => {
         try {
