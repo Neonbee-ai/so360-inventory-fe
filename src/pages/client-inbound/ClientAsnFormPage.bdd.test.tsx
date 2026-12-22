@@ -4,10 +4,11 @@ import React from 'react';
 
 const mockCreate = vi.fn();
 const mockNavigate = vi.fn();
+const mockLoadWarehouses = vi.fn();
 vi.mock('../../services/clientAsnService', async (orig) => ({
     ...(await orig<any>()),
     clientAsnService: { create: (...a: any[]) => mockCreate(...a) },
-    loadWarehouses: vi.fn().mockResolvedValue([{ id: 'wh-1', name: 'Main DC' }]),
+    loadWarehouses: (...a: any[]) => mockLoadWarehouses(...a),
 }));
 vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
 vi.mock('../../components/ItemSearchSelector', () => ({
@@ -18,11 +19,15 @@ vi.mock('../../components/owner/OwnerSelect', () => ({
 }));
 
 import ClientAsnFormPage from './ClientAsnFormPage';
+import { trailHrefs } from '../../test/trail';
 
 const submitForm = () => fireEvent.submit(document.getElementById('client-asn-form')!);
-const trailHrefs = () => Array.from(document.querySelectorAll('nav[aria-label="Breadcrumb"] a')).map((a) => a.getAttribute('href') ?? '');
-
-beforeEach(() => { vi.clearAllMocks(); });
+// resetAllMocks wipes implementations too, so a rejecting mockCreate cannot leak into the next test; defaults are re-set here.
+beforeEach(() => {
+    vi.resetAllMocks();
+    mockLoadWarehouses.mockResolvedValue([{ id: 'wh-1', name: 'Main DC' }]);
+    mockCreate.mockResolvedValue({ id: 'asn-new' });
+});
 
 describe('ClientAsnFormPage navigation under the Inventory mount (Pulse 155bf15e)', () => {
     it('Given a valid ASN, When it is submitted, Then the new ASN detail opens under /inventory/client-inbound (Pulse 155bf15e)', async () => {
@@ -53,13 +58,10 @@ describe('ClientAsnFormPage navigation under the Inventory mount (Pulse 155bf15e
         expect(mockNavigate).toHaveBeenCalledWith('/inventory/client-inbound');
         expect(mockCreate).not.toHaveBeenCalled();
     });
-    it('Given the form, Then every breadcrumb link is under /inventory/ (Pulse 155bf15e)', async () => {
+    it('Given the form, Then the breadcrumb links to exactly /inventory/client-inbound (Pulse 155bf15e)', async () => {
         render(<ClientAsnFormPage />);
         await screen.findByRole('option', { name: 'Main DC' });
-        const hrefs = trailHrefs();
-        expect(hrefs.length).toBeGreaterThan(0);
-        hrefs.forEach((href) => expect(href.startsWith('/inventory/')).toBe(true));
-        expect(hrefs).toContain('/inventory/client-inbound');
+        expect(trailHrefs()).toEqual(['/inventory/client-inbound']);
     });
     it('Given the form, When Back to Client inbound is clicked, Then it returns to the list under /inventory (Pulse 155bf15e)', async () => {
         render(<ClientAsnFormPage />);

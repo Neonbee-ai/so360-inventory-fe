@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 
 const mockScan = vi.fn();
+const mockNavigate = vi.fn();
 let flagOn = true;
 vi.mock('@so360/shell-context', async (orig) => ({
     ...(await orig<any>()),
@@ -18,7 +19,7 @@ vi.mock('../../services/clientAsnService', async (orig) => ({
     loadWarehouseBins: vi.fn().mockResolvedValue([{ id: 'b1', code: 'A-01-01' }]),
     clientAsnService: { get: vi.fn(), putaway: vi.fn(), binStock: vi.fn().mockResolvedValue([]) },
 }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn(), useSearchParams: () => [new URLSearchParams()] }));
+vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate, useSearchParams: () => [new URLSearchParams()] }));
 vi.mock('../../components/ItemSearchSelector', () => ({ default: () => <div /> }));
 vi.mock('../../components/owner/OwnerSelect', () => ({ OwnerSelect: () => <div /> }));
 
@@ -52,5 +53,14 @@ describe('PutawayWizardPage scan field (W3.3, Pulse 524be24b)', () => {
         fireEvent.keyDown(field, { key: 'Enter' });
         await waitFor(() => expect(mockScan).toHaveBeenCalled());
         expect(mockScan.mock.calls[0][0]).toBe('A-01-01');
+    });
+    it('Given a handling unit code is scanned, Then its detail opens under /inventory/handling-units', async () => {
+        mockScan.mockResolvedValue({ kind: 'hu', id: 'hu-7', label: '00123456780000000011', owner_customer_id: null, data: {} });
+        render(<PutawayWizardPage />);
+        const field = await screen.findByLabelText(/scan a pallet, item or bin/i);
+        fireEvent.change(field, { target: { value: '00123456780000000011' } });
+        fireEvent.keyDown(field, { key: 'Enter' });
+        await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/inventory/handling-units/hu-7'));
+        expect(mockNavigate).toHaveBeenCalledTimes(1);
     });
 });

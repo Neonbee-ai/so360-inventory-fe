@@ -17,6 +17,7 @@ vi.mock('@so360/shell-context', () => ({ useShellBridge: () => ({ effectiveFlags
 vi.mock('../../utils/formatters', () => ({ useInventoryFormatters: () => ({ formatDate: (d: string) => `D:${d}`, formatDateTime: (d: string) => `DT:${d}` }) }));
 
 import TransferDetailPage from './TransferDetailPage';
+import { trailHrefs } from '../../test/trail';
 
 const line = (over: Record<string, any> = {}) => ({
   id: 'l1', item_id: 'i1', item: { id: 'i1', name: 'Pallet jack', sku: 'PJ-1' }, quantity: 10, quantity_shipped: 10, quantity_received: 0, quantity_returned: 0, quantity_in_transit: 10, ...over,
@@ -27,7 +28,7 @@ const transfer = (status: string, lines = [line()]) => ({
 
 describe('TransferDetailPage', () => {
   let confirmSpy: ReturnType<typeof vi.spyOn>;
-  beforeEach(() => { vi.clearAllMocks(); confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true); });
+  beforeEach(() => { vi.resetAllMocks(); confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true); });
   afterEach(() => confirmSpy.mockRestore());
 
   describe('actions by status', () => {
@@ -182,17 +183,11 @@ describe('TransferDetailPage', () => {
     expect(h.navigate).toHaveBeenCalledWith('/inventory/transfers');
   });
 
-  // PageTrail renders each `to` as a real <a href>, so a bare path breaks open-in-new-tab under the Shell mount.
-  const trailHrefs = () => Array.from(document.querySelectorAll('nav[aria-label="Breadcrumb"] a')).map((a) => a.getAttribute('href') ?? '');
-
-  it('Given a loaded transfer / When the breadcrumb is read / Then every link is under /inventory/ (Pulse 905ab823)', async () => {
+  it('Given a loaded transfer / When the breadcrumb is read / Then the breadcrumb links to exactly /inventory/transfers (Pulse 905ab823)', async () => {
     h.get.mockResolvedValue(transfer('draft'));
     render(<TransferDetailPage />);
     await screen.findByRole('button', { name: 'Ship' });
-    const hrefs = trailHrefs();
-    expect(hrefs.length).toBeGreaterThan(0);
-    hrefs.forEach((href) => expect(href.startsWith('/inventory/')).toBe(true));
-    expect(hrefs).toContain('/inventory/transfers');
+    expect(trailHrefs()).toEqual(['/inventory/transfers']);
   });
 
   it('Given a loaded transfer / When Back to Transfers is clicked / Then it returns to the list under /inventory (Pulse 905ab823)', async () => {
