@@ -22,11 +22,11 @@ export const Textarea = ({ label, hint, error, required, name, id, size: _s, 'da
   return React.createElement(FieldWrap, { id: fid, label, hint, error },
     React.createElement('textarea', { ...rest, id: fid, name, required, 'data-testid': testId, 'aria-invalid': error ? true : rest['aria-invalid'] }));
 };
-export const Select = ({ value, onChange, options = [], placeholder, label, hint: _h, error, size: _sz, required, name, className: _c, ...rest }: any) => {
+export const Select = ({ value, onChange, options = [], placeholder, label, hint, error, size: _sz, required, name, className: _c, ...rest }: any) => {
   const el = React.createElement('select', { id: rest.id ?? (label ? `f-${name}` : undefined), name, required, disabled: rest.disabled, title: rest.title, multiple: rest.multiple, 'aria-invalid': error ? true : rest['aria-invalid'], value: value ?? '', onChange: (e: any) => { onChange?.(e); rest.onValueChange?.(e.target.value); }, 'aria-label': rest['aria-label'] ?? (label ? undefined : placeholder), 'data-testid': rest['data-testid'] },
     placeholder ? React.createElement('option', { key: '__ph', value: '', disabled: true }, placeholder) : null,
     options.map((o: any) => React.createElement('option', { key: String(o.value), value: o.value, disabled: o.disabled }, o.label)));
-  return label || error ? React.createElement('div', null, label ? React.createElement('label', { htmlFor: el?.props?.id ?? `f-${name}` }, label) : null, el, error ? React.createElement('p', { role: 'alert' }, error) : null) : el;
+  return label || error || hint ? React.createElement('div', null, label ? React.createElement('label', { htmlFor: el?.props?.id ?? `f-${name}` }, label) : null, el, hint ? React.createElement('p', null, hint) : null, error ? React.createElement('p', { role: 'alert' }, error) : null) : el;
 };
 export const Modal = ({ open, onClose, title, description, footer, children, dismissible = true, formId, submitLabel = 'Save', cancelLabel = 'Cancel', submitLoading = false, submitDisabled = false, 'data-testid': testId }: any) => {
   React.useEffect(() => {
@@ -321,17 +321,17 @@ export const SegmentedControl = ({ options = [], value, onChange, 'data-testid':
 // Form primitive stubs — native elements carrying label, testid, value/onChange.
 const fieldWrap = (name: any, label: any, error: any, el: any, id?: any) =>
   label || error ? React.createElement('div', null, label ? React.createElement('label', { htmlFor: el?.props?.id ?? `f-${name}` }, label) : null, el, error ? React.createElement('p', { role: 'alert' }, error) : null) : el;
-const numberStub = (kind: string) => ({ label, hint: _h, error, size: _sz, name, value, onChange, currency: _cur, locale: _loc, fractionDigits: _fd, allowNegative: _an, defaultValue, ...rest }: any) =>
+const numberStub = (kind: string) => ({ label, hint, error, size: _sz, name, value, onChange, currency: _cur, locale: _loc, fractionDigits: _fd, allowNegative: _an, defaultValue, ...rest }: any) =>
   fieldWrap(name, label, error, React.createElement('input', {
     id: rest.id ?? (label ? `f-${name}` : undefined), name, type: 'number', 'data-kind': kind,
     ...(value !== undefined ? { value: value ?? '' } : { defaultValue: defaultValue ?? '' }),
     onChange: (e: any) => onChange?.(e.target.value === '' ? null : Number(e.target.value)), ...rest }));
 export const NumberInput = numberStub('number');
 export const CurrencyInput = numberStub('currency');
-export const DatePicker = ({ label, hint: _h, error, size: _sz, name, onChange, weekStartsOn: _w, isDateDisabled: _d, today: _t, trailing: _tr, ...rest }: any) =>
+export const DatePicker = ({ label, hint, error, size: _sz, name, onChange, weekStartsOn: _w, isDateDisabled: _d, today: _t, trailing: _tr, ...rest }: any) =>
   fieldWrap(name, label, error, React.createElement('input', { id: rest.id ?? (label ? `f-${name}` : undefined), name, type: 'date', onChange: (e: any) => onChange?.(e.target.value), ...rest }));
 export const DateInput = DatePicker;
-export const TimePicker = ({ label, hint: _h, error, size: _sz, name, onChange, format: _f, step: _st, minTime: _mi, maxTime: _ma, ...rest }: any) =>
+export const TimePicker = ({ label, hint, error, size: _sz, name, onChange, format: _f, step: _st, minTime: _mi, maxTime: _ma, ...rest }: any) =>
   fieldWrap(name, label, error, React.createElement('input', { id: rest.id ?? (label ? `f-${name}` : undefined), name, type: 'time', onChange: (e: any) => onChange?.(e.target.value), ...rest }));
 export const Checkbox = ({ label, description, indeterminate: _i, hideLabel: _h, name, ...rest }: any) =>
   React.createElement(React.Fragment, null,
@@ -466,7 +466,7 @@ export const Collapsible = ({ trigger, open, defaultOpen, onOpenChange, children
   const isOpen = open ?? o;
   return h('div', null, h('div', { onClick: () => { setO(!isOpen); onOpenChange?.(!isOpen); } }, trigger), isOpen ? h('div', null, children) : null);
 };
-export const Link = ({ href, to, children, onClick, ...rest }: any) => h('a', { href: href ?? to, onClick, ...rest }, children);
+export const Link = ({ href, to, children, onClick, external, ...rest }: any) => h('a', { href: href ?? to, onClick, ...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {}), ...rest }, children);
 
 // ---- forms ----
 export const FormSection = ({ title, description, actions, children, 'data-testid': testId }: any) =>
