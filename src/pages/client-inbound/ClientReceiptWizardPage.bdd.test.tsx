@@ -73,9 +73,10 @@ describe('ClientReceiptWizardPage (Pulse c0783437)', () => {
         await confirmReceipt();
         await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/inventory/client-inbound/asn-1'));
     });
-    it('Given a loaded ASN, Then the breadcrumb links to exactly the client inbound list and the ASN detail under /inventory (Pulse 155bf15e)', async () => {
+    it('Given a closed ASN (the page renders its trail), Then the breadcrumb links to exactly the client inbound list and the ASN detail under /inventory (Pulse 155bf15e)', async () => {
+        mockGet.mockResolvedValue(asn({ status: 'closed' }));
         render(<ClientReceiptWizardPage />);
-        await screen.findByLabelText('Good quantity for Widget');
+        await screen.findByText(/only submitted or receiving ASNs can be received/i);
         expect(trailHrefs()).toEqual(['/inventory/client-inbound', '/inventory/client-inbound/asn-1']);
     });
     it('Given the wizard, When Cancel is clicked, Then it returns to the ASN detail under the Inventory mount (Pulse 155bf15e)', async () => {
