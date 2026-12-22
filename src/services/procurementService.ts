@@ -259,11 +259,38 @@ class ProcurementService {
         tax_code_id?: string;
         tax_rate?: number;
         no_tax?: boolean;
+        /** Multi-line invoice (Pulse 4ab4225d, flag submodule:inventory:vendor_invoice_lines). Totals and GST are computed server-side. */
+        lines?: Array<Record<string, any>>;
+        supply_type?: 'intra' | 'inter';
     }) {
         return this.request('/vendor-invoice', {
             method: 'POST',
             body: JSON.stringify(dto),
         });
+    }
+
+    /** One invoice with its lines (an implicit line for invoices made before multi-line support). */
+    async getVendorInvoiceDetail(invoiceId: string) {
+        return this.request(`/vendor-invoices/detail/${encodeURIComponent(invoiceId)}`);
+    }
+
+    /** Replace the lines of an invoice while its Accounting bill is editable; rejects with status 409 afterwards. */
+    async updateVendorInvoice(invoiceId: string, dto: Record<string, any>) {
+        return this.request(`/vendor-invoices/${encodeURIComponent(invoiceId)}`, {
+            method: 'PUT',
+            body: JSON.stringify(dto),
+        });
+    }
+
+    /** CGST+SGST vs IGST from org state vs vendor state; supply_type is null when either is unknown. */
+    async getVendorInvoiceSupplyContext(vendorId: string): Promise<{ supply_type: 'intra' | 'inter' | null; org_state_code: string | null; vendor_state_code: string | null }> {
+        return this.request(`/vendor-invoices/supply-context?vendor_id=${encodeURIComponent(vendorId)}`);
+    }
+
+    /** Postable accounts for a line, grouped by type/subtype (needs vendor_invoices.create, not accounts.read). */
+    async getBillLineAccountOptions(search?: string): Promise<{ groups: Array<{ label: string; options: Array<{ id: string; code: string | null; name: string }> }>; total: number }> {
+        const qs = search ? `?search=${encodeURIComponent(search)}` : '';
+        return this.request(`/vendor-invoices/account-options${qs}`);
     }
 
     /** Retry the Accounting bill for a saved vendor invoice (idempotent server-side, Pulse aaf2b5d2). */
