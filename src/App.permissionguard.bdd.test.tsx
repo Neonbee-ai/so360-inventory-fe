@@ -121,13 +121,13 @@ describe('App — role-permission route guard', { timeout: 20_000 }, () => {
   it('Given the user holds the page permission / When the route renders / Then the page is not withheld', async () => {
     h.granted = ['items.read'];
     render(<App />);
-    await waitFor(() => expect(screen.getAllByTestId('items-page').length).toBeGreaterThan(0)), WAIT);
+    await waitFor(() => expect(screen.getAllByTestId('items-page').length).toBeGreaterThan(0), WAIT);
   });
 
   it('Given the user lacks the page permission / When the route renders / Then the access notice replaces the page', async () => {
     h.granted = ['suppliers.read'];
     render(<App />);
-    await waitFor(() => expect(screen.getAllByTestId('routes').length).toBeGreaterThan(0)), WAIT);
+    await waitFor(() => expect(screen.getAllByTestId('routes').length).toBeGreaterThan(0), WAIT);
     expect(screen.queryByTestId('items-page')).not.toBeInTheDocument();
     expect(screen.getAllByText(DENIAL).length).toBeGreaterThan(0);
   });
@@ -136,7 +136,7 @@ describe('App — role-permission route guard', { timeout: 20_000 }, () => {
     h.loaded = false;
     h.granted = ['items.read'];
     render(<App />);
-    await waitFor(() => expect(screen.getAllByTestId('routes').length).toBeGreaterThan(0)), WAIT);
+    await waitFor(() => expect(screen.getAllByTestId('routes').length).toBeGreaterThan(0), WAIT);
     expect(screen.queryByText(DENIAL)).not.toBeInTheDocument();
     expect(screen.queryByTestId('items-page')).not.toBeInTheDocument();
   });
@@ -146,6 +146,6 @@ describe('App — role-permission route guard', { timeout: 20_000 }, () => {
     render(<App />);
     // pathname is /vendors, so the context-aware index renders the vendor list
     // directly — it is deliberately ungated, unlike the `vendors` route itself.
-    await waitFor(() => expect(screen.getAllByTestId('vendor-list-page').length).toBe(1)), WAIT);
+    await waitFor(() => expect(screen.getAllByTestId('vendor-list-page').length).toBe(1), WAIT);
   });
 });
