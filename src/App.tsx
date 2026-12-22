@@ -34,6 +34,7 @@ const Vendor360Page = lazy(() => import('./pages/vendors/Vendor360Page'));
 const VendorListPage = lazy(() => import('./pages/vendors/VendorListPage'));
 const VendorDetailPage = lazy(() => import('./pages/vendors/VendorDetailPage'));
 const VendorFormPage = lazy(() => import('./pages/vendors/VendorFormPage'));
+const VendorInvoiceFormPage = lazy(() => import('./pages/vendors/VendorInvoiceFormPage'));
 const ContractsPage = lazy(() => import('./pages/vendors/ContractsPage'));
 const ReviewQueuePage = lazy(() => import('./pages/vendors/ReviewQueuePage'));
 const ComplianceQueuePage = lazy(() => import('./pages/vendors/evidence/ComplianceQueuePage'));
@@ -323,6 +324,9 @@ const App = () => {
                 <Route path="review-queue" element={<PermissionGuard permission="suppliers.read"><FeatureGate flagKey="submodule:inventory:vendor_lifecycle"><ReviewQueuePage /></FeatureGate></PermissionGuard>} />
                 <Route path="new" element={<PermissionGuard permission="suppliers.create"><FeatureGate flagKey="submodule:inventory:vendor_master"><VendorFormPage /></FeatureGate></PermissionGuard>} />
                 <Route path=":id/edit" element={<PermissionGuard permission="suppliers.update"><FeatureGate flagKey="submodule:inventory:vendor_master"><VendorFormPage /></FeatureGate></PermissionGuard>} />
+                {/* Multi-line vendor invoice page (Pulse 4ab4225d); replaces the Create Invoice modal when the flag is on. */}
+                <Route path=":id/invoices/new" element={<PermissionGuard permission="vendor_invoices.create"><FeatureGate flagKey="submodule:inventory:vendor_invoice_lines"><VendorInvoiceFormPage /></FeatureGate></PermissionGuard>} />
+                <Route path=":id/invoices/:invoiceId" element={<PermissionGuard permission="vendor_invoices.read"><FeatureGate flagKey="submodule:inventory:vendor_invoice_lines"><VendorInvoiceFormPage /></FeatureGate></PermissionGuard>} />
                 <Route path=":id" element={<PermissionGuard permission="suppliers.read"><VendorDetailPage /></PermissionGuard>} />
 
                 {/* ── Backward-compat: old /inventory/procurement/... and /inventory/vendors/... ── */}
