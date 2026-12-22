@@ -8,6 +8,11 @@ const mockDeleteVendor = vi.fn();
 const mockRateVendor = vi.fn();
 const mockNavigate = vi.fn();
 
+// Pulse 4ab4225d: the multi-line invoice page flag is OFF here, so Create Invoice keeps the legacy modal.
+vi.mock('@so360/shell-context', async () => ({
+  ...(await vi.importActual<any>('@so360/shell-context')),
+  useShellBridge: () => ({ isFeatureEnabled: (k: string) => k !== 'submodule:inventory:vendor_invoice_lines' }),
+}));
 vi.mock('../../services/vendorService', () => ({
   vendorService: {
     getVendorDetail: (...args: any[]) => mockGetVendorDetail(...args),

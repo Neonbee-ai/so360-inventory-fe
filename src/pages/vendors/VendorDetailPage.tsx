@@ -18,6 +18,7 @@ import { isVendorMasterEnabled, missingLabels } from '../../utils/vendorMaster';
 import { useInventoryFormatters } from '../../utils/formatters';
 import { accountingLabel, accountingNotice, accountingStateOf, canRetrySync } from '../../utils/vendorInvoiceAccounting';
 import { procurementService } from '../../services/procurementService';
+import { isVendorInvoiceLinesEnabled } from '../../utils/vendorInvoiceForm';
 
 interface VendorDetail {
     id: string;
@@ -87,7 +88,13 @@ const VendorDetailPage = () => {
 
     // Invoice modal state
     const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
-    const [invoiceNotice, setInvoiceNotice] = useState<ReturnType<typeof accountingNotice> | null>(null);
+    // Pulse 4ab4225d: with the flag on, Create Invoice opens the multi-line page instead of the modal.
+    const invoiceLinesOn = isVendorInvoiceLinesEnabled(shell);
+    const [invoiceNotice, setInvoiceNotice] = useState<ReturnType<typeof accountingNotice> | null>(() => {
+        // The invoice page hands its result over in the router history state (no useLocation: this page's specs stub react-router-dom).
+        const r = typeof window !== 'undefined' ? (window.history.state as any)?.usr?.invoiceResult : undefined;
+        return r ? accountingNotice(accountingStateOf(r)) : null;
+    });
     const [retryingInvoiceId, setRetryingInvoiceId] = useState<string | null>(null);
 
     /** Retry the Accounting bill for one invoice; one request at a time (Pulse aaf2b5d2). */
@@ -235,7 +242,7 @@ const VendorDetailPage = () => {
                 status={profile?.is_preferred ? <StatusBadge status="Preferred" /> : undefined}
                 meta={<span className="text-nb-sm text-fg-muted capitalize">{profile?.classification || 'Supplier'}</span>}
                 primaryAction={canManage ? (
-                    <Button variant="primary" onClick={() => setIsInvoiceModalOpen(true)}><Plus size={16} />
+                    <Button variant="primary" onClick={() => (invoiceLinesOn ? navigate(`/vendors/${id}/invoices/new`) : setIsInvoiceModalOpen(true))}><Plus size={16} />
                         Create Invoice
                     </Button>
                 ) : undefined}
@@ -355,7 +362,12 @@ const VendorDetailPage = () => {
                                 rows={invoices}
                                 emptyState=<EmptyState title="No invoices yet" />
                                 columns={[
-                                    { key: 'invoice_number', header: 'Invoice', render: (inv: any) => <span className="font-mono text-sm">{inv.invoice_number}</span> },
+                                    {
+                                        key: 'invoice_number', header: 'Invoice',
+                                        render: (inv: any) => invoiceLinesOn
+                                            ? <Button variant="ghost" size="sm" data-testid={`open-invoice-${inv.id}`} onClick={() => navigate(`/vendors/${id}/invoices/${inv.id}`)}>{inv.invoice_number}</Button>
+                                            : <span className="font-mono text-sm">{inv.invoice_number}</span>,
+                                    },
                                     { key: 'status', header: 'Status', render: (inv: any) => <StatusBadge status={inv.status} /> },
                                     { key: 'due_date', header: 'Due Date', render: (inv: any) => (inv.due_date ? formatters.formatDate(inv.due_date) : '--') },
                                     { key: 'total_amount', header: 'Amount', align: 'right', render: (inv: any) => formatters.formatCurrency(inv.total_amount ?? 0) },
