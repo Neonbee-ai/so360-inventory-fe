@@ -176,15 +176,43 @@ describe('Given an existing invoice', () => {
         expect((screen.getByLabelText('Description') as HTMLInputElement).disabled).toBe(true);
     });
 
-    it('When Accounting answers 409 on save / Then the page turns read-only with the debit note hint', async () => {
+    it('When Accounting answers 409 on save / Then the page turns read-only with the server reason', async () => {
         svc.getVendorInvoiceDetail.mockResolvedValue(detail());
-        svc.updateVendorInvoice.mockRejectedValue(Object.assign(new Error('approved'), { status: 409 }));
+        const reason = 'This bill is waiting on its approver. Withdraw it before editing.';
+        svc.updateVendorInvoice.mockRejectedValue(Object.assign(new Error(reason), { status: 409 }));
+        render(<VendorInvoiceFormPage />);
+        await screen.findByDisplayValue('Steel plate');
+        fireEvent.click(screen.getByText('Save changes'));
+        expect(await screen.findByText(reason)).toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByText('Save changes')).not.toBeInTheDocument());
+        expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it('When a 409 comes without a message / Then the debit note hint is shown', async () => {
+        svc.getVendorInvoiceDetail.mockResolvedValue(detail());
+        svc.updateVendorInvoice.mockRejectedValue(Object.assign(new Error(''), { status: 409 }));
         render(<VendorInvoiceFormPage />);
         await screen.findByDisplayValue('Steel plate');
         fireEvent.click(screen.getByText('Save changes'));
         expect(await screen.findByText(DEBIT_NOTE_HINT)).toBeInTheDocument();
         await waitFor(() => expect(screen.queryByText('Save changes')).not.toBeInTheDocument());
         expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it('When the server blocks edits with a reason / Then the read-only alert shows that reason', async () => {
+        const reason = 'This invoice is already booked as an Inventory payable, so it can no longer be edited. Raise a debit note instead.';
+        svc.getVendorInvoiceDetail.mockResolvedValue(detail({ lines_editable: false, edit_blocked_reason: reason }));
+        render(<VendorInvoiceFormPage />);
+        expect(await screen.findByText(reason)).toBeInTheDocument();
+        expect(screen.queryByText('Save changes')).not.toBeInTheDocument();
+    });
+
+    it('When the invoice has an attachment / Then it is offered through the design-system link in a new tab', async () => {
+        svc.getVendorInvoiceDetail.mockResolvedValue(detail({ attachment_url: 'https://cdn.example/inv.pdf' }));
+        render(<VendorInvoiceFormPage />);
+        const link = (await screen.findByText('Current attachment')).closest('a')!;
+        expect(link.getAttribute('href')).toBe('https://cdn.example/inv.pdf');
+        expect(link.getAttribute('target')).toBe('_blank');
     });
 
     it('When the invoice cannot be loaded / Then the error is shown', async () => {

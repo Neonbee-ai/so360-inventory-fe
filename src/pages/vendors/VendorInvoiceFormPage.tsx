@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useBusinessSettings, useShellBridge } from '@so360/shell-context';
 import {
     Alert, Button, Combobox, CurrencyInput, DataTable, DatePicker, DescriptionList, EmptyState, FieldGrid, FieldGridItem,
-    FileUpload, FormPageTemplate, FormSection, Select, Stack, Text, TextField,
+    FileUpload, FormPageTemplate, FormSection, Link, Select, Stack, Text, TextField,
     type DataTableColumn,
 } from '@so360/design-system';
 import { vendorService } from '../../services/vendorService';
@@ -53,6 +53,7 @@ const VendorInvoiceFormPage: React.FC = () => {
     const [file, setFile] = useState<File | null>(null);
     const [existingAttachment, setExistingAttachment] = useState<string | undefined>();
     const [readOnly, setReadOnly] = useState(false);
+    const [blockedReason, setBlockedReason] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [errors, setErrors] = useState<FormErrors>({ lines: {} });
     const [serverError, setServerError] = useState<string | null>(null);
@@ -87,6 +88,7 @@ const VendorInvoiceFormPage: React.FC = () => {
                     setRoundOff(Number.isFinite(ro) && ro !== 0 ? ro : null);
                     setSupply((detail.supply_type ?? auto ?? 'intra') as SupplyType);
                     setReadOnly(!isInvoiceEditable(detail));
+                    setBlockedReason(detail.edit_blocked_reason ?? null);
                 } else if (auto) {
                     setSupply(auto);
                 }
@@ -147,8 +149,9 @@ const VendorInvoiceFormPage: React.FC = () => {
             navigate(`/vendors/${vendorId}`, { state: { invoiceResult: result } });
         } catch (e: any) {
             if (e?.status === 409) {
+                // The server says why (approved bill, waiting on its approver, legacy/payable invoice).
                 setReadOnly(true);
-                setServerError(DEBIT_NOTE_HINT);
+                setServerError(e?.message || DEBIT_NOTE_HINT);
             } else {
                 setServerError(e?.message || 'Failed to save the invoice');
             }
@@ -283,7 +286,7 @@ const VendorInvoiceFormPage: React.FC = () => {
             <Stack gap="region">
                 {serverError && <Alert variant="error">{serverError}</Alert>}
                 {errors.form && <Alert variant="error">{errors.form}</Alert>}
-                {readOnly && !serverError && <Alert variant="warning" title="Read-only">{DEBIT_NOTE_HINT}</Alert>}
+                {readOnly && !serverError && <Alert variant="warning" title="Read-only">{blockedReason || DEBIT_NOTE_HINT}</Alert>}
 
                 <FormSection title="Invoice">
                     <FieldGrid columns={2}>
@@ -360,7 +363,7 @@ const VendorInvoiceFormPage: React.FC = () => {
                         onReject={(r) => setServerError(r[0]?.reason === 'size' ? 'File size must be under 5MB' : 'Only PDF, PNG, and JPG files are allowed')}
                     />
                     {existingAttachment && !file && (
-                        <Text><a href={existingAttachment} target="_blank" rel="noopener noreferrer">Current attachment</a></Text>
+                        <Link href={existingAttachment} external>Current attachment</Link>
                     )}
                 </FormSection>
             </Stack>
