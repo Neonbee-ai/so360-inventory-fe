@@ -20,6 +20,7 @@ vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate, useParams:
 vi.mock('../../hooks/useOwnerNames', () => ({ useOwnerNames: () => ({}) }));
 
 import HandlingUnitDetailPage from './HandlingUnitDetailPage';
+import { trailHrefs } from '../../test/trail';
 
 const detail = (over: Record<string, unknown> = {}) => ({
     id: 'hu-1', code: '00123456780000000011', hu_type: 'pallet', status: 'open', warehouse_id: 'wh-1', bin_id: null,
@@ -29,7 +30,8 @@ const detail = (over: Record<string, unknown> = {}) => ({
     ...over,
 });
 
-beforeEach(() => { vi.clearAllMocks(); mockGet.mockResolvedValue(detail()); });
+// resetAllMocks so a rejecting scan/update mock cannot leak into later tests; the default detail is re-set here.
+beforeEach(() => { vi.resetAllMocks(); mockGet.mockResolvedValue(detail()); });
 
 describe('HandlingUnitDetailPage (W3.3, Pulse 524be24b)', () => {
     it('Given a pallet with contents and a nested carton, When it loads, Then code, item and child code are shown', async () => {
@@ -73,21 +75,15 @@ describe('HandlingUnitDetailPage (W3.3, Pulse 524be24b)', () => {
         expect(mockNavigate).not.toHaveBeenCalled();
     });
 
-// PageTrail renders each `to` as a real <a href>, so a bare path breaks open-in-new-tab under the Shell mount.
-const trailHrefs = () => Array.from(document.querySelectorAll('nav[aria-label="Breadcrumb"] a')).map((a) => a.getAttribute('href') ?? '');
-
     it('Given a nested carton, When its row is clicked, Then its detail opens under the Inventory mount (Pulse 905ab823)', async () => {
         render(<HandlingUnitDetailPage />);
         fireEvent.click(await screen.findByText('00123456780000000028'));
         expect(mockNavigate).toHaveBeenCalledWith('/inventory/handling-units/hu-2');
     });
-    it('Given a loaded unit, Then every breadcrumb link is under /inventory/ (Pulse 905ab823)', async () => {
+    it('Given a loaded unit, Then the breadcrumb links to exactly /inventory/handling-units (Pulse 905ab823)', async () => {
         render(<HandlingUnitDetailPage />);
         await screen.findByText('00123456780000000011');
-        const hrefs = trailHrefs();
-        expect(hrefs.length).toBeGreaterThan(0);
-        hrefs.forEach((href) => expect(href.startsWith('/inventory/')).toBe(true));
-        expect(hrefs).toContain('/inventory/handling-units');
+        expect(trailHrefs()).toEqual(['/inventory/handling-units']);
     });
     it('Given a loaded unit, When Back to Handling units is clicked, Then it returns to the list under /inventory (Pulse 905ab823)', async () => {
         render(<HandlingUnitDetailPage />);

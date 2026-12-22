@@ -13,6 +13,7 @@ vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate, useParams:
 vi.mock('../../components/ItemSearchSelector', () => ({ default: () => <div /> }));
 
 import ClientReceiptWizardPage from './ClientReceiptWizardPage';
+import { trailHrefs } from '../../test/trail';
 
 const asn = (over: Record<string, unknown> = {}) => ({
     id: 'asn-1', asn_number: 'ASN-0001', status: 'submitted', is_cross_dock: false,
@@ -26,7 +27,8 @@ const confirmReceipt = async () => {
     fireEvent.click(await screen.findByRole('button', { name: /confirm receipt/i }));
 };
 
-beforeEach(() => { vi.clearAllMocks(); mockGet.mockResolvedValue(asn()); });
+// resetAllMocks so a rejecting mockReceive/mockGet cannot leak into later tests; the default ASN is re-set here.
+beforeEach(() => { vi.resetAllMocks(); mockGet.mockResolvedValue(asn()); });
 
 describe('ClientReceiptWizardPage (Pulse c0783437)', () => {
     it('Given a submitted ASN, Then good and damaged quantity inputs exist per line', async () => {
@@ -70,6 +72,11 @@ describe('ClientReceiptWizardPage (Pulse c0783437)', () => {
         fireEvent.change(await screen.findByLabelText('Good quantity for Widget'), { target: { value: '10' } });
         await confirmReceipt();
         await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/inventory/client-inbound/asn-1'));
+    });
+    it('Given a loaded ASN, Then the breadcrumb links to exactly the client inbound list and the ASN detail under /inventory (Pulse 155bf15e)', async () => {
+        render(<ClientReceiptWizardPage />);
+        await screen.findByLabelText('Good quantity for Widget');
+        expect(trailHrefs()).toEqual(['/inventory/client-inbound', '/inventory/client-inbound/asn-1']);
     });
     it('Given the wizard, When Cancel is clicked, Then it returns to the ASN detail under the Inventory mount (Pulse 155bf15e)', async () => {
         render(<ClientReceiptWizardPage />);
