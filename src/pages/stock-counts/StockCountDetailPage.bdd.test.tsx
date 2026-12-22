@@ -48,6 +48,7 @@ vi.mock('../../services/stockCountService', () => ({
 }));
 
 import StockCountDetailPage from './StockCountDetailPage';
+import { trailHrefs } from '../../test/trail';
 import { stockCountService } from '../../services/stockCountService';
 
 const svc = vi.mocked(stockCountService);
@@ -393,13 +394,10 @@ describe('StockCountDetailPage', () => {
   });
 
   describe('Inventory mount navigation (Pulse 905ab823)', () => {
-    it('Given a loaded count / When the breadcrumb is read / Then every link is under /inventory/', async () => {
+    it('Given a loaded count / When the breadcrumb is read / Then the breadcrumb links to exactly /inventory/stock-counts', async () => {
       renderPage();
       await screen.findByTestId('count-sheet');
-      const hrefs = Array.from(document.querySelectorAll('nav[aria-label="Breadcrumb"] a')).map((a) => a.getAttribute('href') ?? '');
-      expect(hrefs.length).toBeGreaterThan(0);
-      hrefs.forEach((href) => expect(href.startsWith('/inventory/')).toBe(true));
-      expect(hrefs).toContain('/inventory/stock-counts');
+      expect(trailHrefs()).toEqual(['/inventory/stock-counts']);
     });
 
     it('Given a loaded count / When Back to Stock counts is clicked / Then it returns to the list under /inventory', async () => {

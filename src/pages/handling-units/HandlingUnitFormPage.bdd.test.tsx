@@ -16,6 +16,7 @@ vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate, useSearchP
 vi.mock('../../components/owner/OwnerSelect', () => ({ OwnerSelect: () => <div /> }));
 
 import HandlingUnitFormPage from './HandlingUnitFormPage';
+import { trailHrefs } from '../../test/trail';
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -46,13 +47,10 @@ describe('HandlingUnitFormPage (W3.3, Pulse 524be24b)', () => {
         expect(mockNavigate).toHaveBeenCalledWith('/inventory/handling-units');
         expect(mockCreate).not.toHaveBeenCalled();
     });
-    it('Given the form, Then every breadcrumb link is under /inventory/ (Pulse 905ab823)', async () => {
+    it('Given the form, Then the breadcrumb links to exactly /inventory/handling-units (Pulse 905ab823)', async () => {
         render(<HandlingUnitFormPage />);
         await screen.findByRole('option', { name: 'Main' });
-        const hrefs = Array.from(document.querySelectorAll('nav[aria-label="Breadcrumb"] a')).map((a) => a.getAttribute('href') ?? '');
-        expect(hrefs.length).toBeGreaterThan(0);
-        hrefs.forEach((href) => expect(href.startsWith('/inventory/')).toBe(true));
-        expect(hrefs).toContain('/inventory/handling-units');
+        expect(trailHrefs()).toEqual(['/inventory/handling-units']);
     });
     it('Given the form, When Back to Handling units is clicked, Then it returns to the list under /inventory (Pulse 905ab823)', async () => {
         render(<HandlingUnitFormPage />);

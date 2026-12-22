@@ -16,6 +16,7 @@ vi.mock('../../utils/formatters', () => ({ useInventoryFormatters: () => ({ form
 vi.mock('../../hooks/useOwnerNames', () => ({ useOwnerNames: () => ({ nameOf: () => 'Acme Client', names: {} }) }));
 
 import ClientAsnDetailPage from './ClientAsnDetailPage';
+import { trailHrefs } from '../../test/trail';
 
 const asn = (over: Record<string, unknown> = {}) => ({
     id: 'asn-1', asn_number: 'ASN-0001', owner_customer_id: 'c1', warehouse_id: 'wh1', client_reference: 'PO-77', carrier_name: null,
@@ -81,16 +82,10 @@ describe('ClientAsnDetailPage (Pulse c0783437)', () => {
         expect(screen.getAllByText(/loading/i).length).toBeGreaterThan(0);
     });
 
-// PageTrail renders each `to` as a real <a href>, so a bare path breaks open-in-new-tab under the Shell mount.
-const trailHrefs = () => Array.from(document.querySelectorAll('nav[aria-label="Breadcrumb"] a')).map((a) => a.getAttribute('href') ?? '');
-
-    it('Given a loaded ASN, Then every breadcrumb link is under /inventory/ (Pulse 155bf15e)', async () => {
+    it('Given a loaded ASN, Then the breadcrumb links to exactly /inventory/client-inbound (Pulse 155bf15e)', async () => {
         render(<ClientAsnDetailPage />);
         await screen.findByRole('button', { name: 'Receive' });
-        const hrefs = trailHrefs();
-        expect(hrefs.length).toBeGreaterThan(0);
-        hrefs.forEach((href) => expect(href.startsWith('/inventory/')).toBe(true));
-        expect(hrefs).toContain('/inventory/client-inbound');
+        expect(trailHrefs()).toEqual(['/inventory/client-inbound']);
     });
     it('Given a loaded ASN, When Back to Client inbound is clicked, Then it returns to the list under /inventory (Pulse 155bf15e)', async () => {
         render(<ClientAsnDetailPage />);

@@ -16,6 +16,7 @@ vi.mock('../../components/ItemSearchSelector', () => ({
 }));
 
 import TransferFormPage from './TransferFormPage';
+import { trailHrefs } from '../../test/trail';
 
 const WHS = [{ id: 'wh-a', name: 'Dubai DC' }, { id: 'wh-b', name: 'Abu Dhabi DC' }];
 
@@ -23,7 +24,7 @@ const submitForm = () => fireEvent.submit(document.getElementById('transfer-form
 const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 describe('TransferFormPage', () => {
-  beforeEach(() => { vi.clearAllMocks(); h.getLocations.mockResolvedValue(WHS); });
+  beforeEach(() => { vi.resetAllMocks(); h.getLocations.mockResolvedValue(WHS); });
 
   it('Given the form opens / When warehouses load / Then both pickers list them', async () => {
     render(<TransferFormPage />);
@@ -108,13 +109,10 @@ describe('TransferFormPage', () => {
     expect(h.createDraft).not.toHaveBeenCalled();
   });
 
-  it('Given the form / When the breadcrumb is read / Then every link is under /inventory/ (Pulse 905ab823)', async () => {
+  it('Given the form / When the breadcrumb is read / Then the breadcrumb links to exactly /inventory/transfers (Pulse 905ab823)', async () => {
     render(<TransferFormPage />);
     await screen.findByLabelText('From warehouse');
-    const hrefs = Array.from(document.querySelectorAll('nav[aria-label="Breadcrumb"] a')).map((a) => a.getAttribute('href') ?? '');
-    expect(hrefs.length).toBeGreaterThan(0);
-    hrefs.forEach((href) => expect(href.startsWith('/inventory/')).toBe(true));
-    expect(hrefs).toContain('/inventory/transfers');
+    expect(trailHrefs()).toEqual(['/inventory/transfers']);
   });
 
   it('Given the form / When Back to Transfers is clicked / Then it returns to the list under /inventory (Pulse 905ab823)', async () => {
