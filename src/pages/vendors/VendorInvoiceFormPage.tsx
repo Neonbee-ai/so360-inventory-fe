@@ -278,7 +278,7 @@ const VendorInvoiceFormPage: React.FC = () => {
             onSubmit={submit}
             onCancel={() => navigate(`/vendors/${vendorId}`)}
             primaryAction={editable ? (
-                <Button type="submit" form="vendor-invoice-form" loading={saving} disabled={saving}>
+                <Button type="button" onClick={submit} loading={saving} disabled={saving}>
                     {isEdit ? 'Save changes' : 'Create invoice'}
                 </Button>
             ) : undefined}
