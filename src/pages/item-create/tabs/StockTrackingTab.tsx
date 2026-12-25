@@ -5,6 +5,9 @@ import FormSection from '../components/FormSection';
 
 export const ECOMMERCE_CONTROLS_FLAG = 'submodule:inventory:ecommerce_controls';
 export const SELL_ONLINE_CHANNELS_FLAG = 'action:inventory:sell_online_channels';
+/** Same flag and limit as the Delivery instruction field on Daily Store's product edit (Pulse f627085a). */
+export const DELIVERY_INSTRUCTION_FLAG = 'submodule:dailystore:product_delivery_instruction';
+export const DELIVERY_INSTRUCTION_MAX = 200;
 /** Online channels an item can be sold on (pos ignores the Sell online switch, so it is not offered). */
 export const SELL_ONLINE_CHANNELS = ['web', 'mobile', 'whatsapp', 'facebook', 'instagram', 'neura'] as const;
 const CHANNEL_LABELS: Record<string, string> = {
@@ -33,19 +36,23 @@ interface StockTrackingTabProps {
     hidden_on_channels?: string[];
     available_on_ecommerce?: boolean;
     show_stock?: boolean;
+    /** Per-product delivery line (items.ecommerce.display.delivery_instruction). Left out = field hidden (item edit: it is edited in Daily Store). */
+    delivery_instruction?: string;
     task_mode?: TaskMode;
 }
 
 const StockTrackingTab: React.FC<StockTrackingTabProps> = ({
     min_stock_threshold, reorder_level, is_batch_tracked, is_serial_tracked, is_active,
     updateField, default_warehouse_id, warehouses, is_online_visible, hidden_on_channels = [],
-    available_on_ecommerce = true, show_stock = true, task_mode = 'per_line',
+    available_on_ecommerce = true, show_stock = true, delivery_instruction, task_mode = 'per_line',
 }) => {
     const shell: any = useShellBridge();
     let ecommerceControls = false;
     try { ecommerceControls = shell?.isFeatureEnabled?.(ECOMMERCE_CONTROLS_FLAG) === true; } catch { ecommerceControls = false; }
     let sellOnChannels = false;
     try { sellOnChannels = shell?.isFeatureEnabled?.(SELL_ONLINE_CHANNELS_FLAG) === true; } catch { sellOnChannels = false; }
+    let deliveryInstruction = false;
+    try { deliveryInstruction = shell?.isFeatureEnabled?.(DELIVERY_INSTRUCTION_FLAG) === true; } catch { deliveryInstruction = false; }
     let dealLineTasks = false;
     try { dealLineTasks = shell?.isFeatureEnabled?.(DEAL_LINE_TASKS_FLAG) === true; } catch { dealLineTasks = false; }
     return (
@@ -125,6 +132,20 @@ const StockTrackingTab: React.FC<StockTrackingTabProps> = ({
                 </div>
             </FormSection>
 
+            {deliveryInstruction && is_online_visible && delivery_instruction !== undefined && (
+                <FormSection title="Delivery" description="What shoppers see about delivery on the product page">
+                    <TextField
+                        label="Delivery instruction"
+                        name="delivery_instruction"
+                        type="text"
+                        value={delivery_instruction}
+                        onChange={e => updateField('delivery_instruction', e.target.value)}
+                        maxLength={DELIVERY_INSTRUCTION_MAX}
+                        placeholder="Expected delivery: 30 days"
+                        hint={`Shown in the delivery line on the product page. Leave blank to use the store's default message. (${delivery_instruction.length}/${DELIVERY_INSTRUCTION_MAX})`}
+                    />
+                </FormSection>
+            )}
             {sellOnChannels && is_online_visible && (
                 <FormSection title="Online channels" description="Pick the online channels this item is sold on">
                     <MultiSelect
