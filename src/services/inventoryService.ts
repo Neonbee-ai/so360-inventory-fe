@@ -19,6 +19,8 @@ import type {
 import { toCounts } from '../utils/unitGrid';
 import { toDeveloperProfile } from '../utils/developerProfile';
 
+class TaxCodesUnavailableError extends Error {}
+
 /**
  * Statuses that mean "this can no longer receive material". Kept as exclusion
  * lists rather than allow-lists so a new in-flight status added by Projects or
@@ -500,35 +502,47 @@ class InventoryService {
      */
     async getTaxCodes(): Promise<{ id: string; name: string; code?: string; rate: number; jurisdiction?: string }[]> {
         if (!this.orgId) throw new Error('OrgId not set');
-        return this.orgStaticCache.run(`tax-codes|${this.orgId}`, () => this.fetchTaxCodes());
+        try {
+            return await this.orgStaticCache.run(`tax-codes|${this.orgId}`, () => this.fetchTaxCodes());
+        } catch (error) {
+            // Thrown inside the cache run so a failed or partial read is never cached.
+            if (error instanceof TaxCodesUnavailableError) return [];
+            throw error;
+        }
     }
 
     private async fetchTaxCodes(): Promise<{ id: string; name: string; code?: string; rate: number; jurisdiction?: string }[]> {
         const endpoint = `${this.coreOrigin}/v1/financials/tax-codes/${this.orgId}`;
-        const response = await fetch(endpoint, {
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${this.accessToken}`,
-                'X-Tenant-Id': this.tenantId || '',
-                'X-Org-Id': this.orgId || '',
-            },
-        });
-        await notifyQuotaExceeded(response);
-        if (!response.ok) {
-            console.error(`[InventoryService] Could not fetch tax codes from Core API (${response.status}) at ${endpoint}`);
-            return [];
-        }
-        const result = await response.json().catch(() => null);
-        let rows: any[] = [];
+        const rows: any[] = [];
 
-        // Core API may return array or paginated object: { data: [...] }
-        if (Array.isArray(result)) {
-            rows = result;
-        } else if (result && Array.isArray((result as any).data)) {
-            rows = (result as any).data;
-        } else {
-            console.error('[InventoryService] Unexpected tax codes payload shape from Core API', result);
-            return [];
+        // Core pages this list (default 20, max 500): read every page so no code is missing.
+        for (let page = 1, lastPage = 1; page <= lastPage; page++) {
+            const response = await fetch(`${endpoint}?limit=500&page=${page}`, {
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${this.accessToken}`,
+                    'X-Tenant-Id': this.tenantId || '',
+                    'X-Org-Id': this.orgId || '',
+                },
+            });
+            await notifyQuotaExceeded(response);
+            if (!response.ok) {
+                console.error(`[InventoryService] Could not fetch tax codes from Core API (${response.status}) at ${endpoint}`);
+                throw new TaxCodesUnavailableError();
+            }
+            const result: any = await response.json().catch(() => null);
+
+            // Core API may return array or paginated object: { data: [...], meta: { last_page } }
+            if (Array.isArray(result)) {
+                rows.push(...result);
+                break;
+            }
+            if (!Array.isArray(result?.data)) {
+                console.error('[InventoryService] Unexpected tax codes payload shape from Core API', result);
+                throw new TaxCodesUnavailableError();
+            }
+            rows.push(...result.data);
+            lastPage = result.meta?.last_page ?? 1;
         }
 
         return rows
