@@ -58,6 +58,7 @@ export interface FormData {
     hidden_on_channels: string[];
     available_on_ecommerce: boolean;
     show_stock: boolean;
+    delivery_instruction: string;
     tax_code_id: string;
 }
 
@@ -98,6 +99,7 @@ export const createFreshItemForm = (): FormData => ({
     hidden_on_channels: [],
     available_on_ecommerce: true,
     show_stock: true,
+    delivery_instruction: '',
     tax_code_id: '',
 });
 
@@ -441,6 +443,10 @@ const ItemCreatePage = () => {
             if (form.is_online_visible && form.hidden_on_channels.length > 0) {
                 dto.ecommerce = { ...(dto.ecommerce || {}), hidden_on_channels: form.hidden_on_channels };
             }
+            // Blank = the store's default message, so nothing is sent.
+            if (form.is_online_visible && form.delivery_instruction.trim()) {
+                dto.ecommerce = { ...(dto.ecommerce || {}), display: { delivery_instruction: form.delivery_instruction.trim() } };
+            }
             if (form.tax_code_id) dto.tax_code_id = form.tax_code_id;
 
             const hasLength = form.dimensions_length;
@@ -560,6 +566,7 @@ const ItemCreatePage = () => {
                         hidden_on_channels={form.hidden_on_channels}
                         available_on_ecommerce={form.available_on_ecommerce}
                         show_stock={form.show_stock}
+                        delivery_instruction={form.delivery_instruction}
                     />
                 );
             case 'shipping':
